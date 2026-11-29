@@ -1,0 +1,304 @@
+﻿using Playnite.SDK;
+using Playnite.SDK.Models;
+using Playnite.SDK.Plugins;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace ConsoleHub
+{
+    /// <summary>
+    /// Pflegt die emulierten Spiele:
+    ///  1. führt alte Einträge (Datei fehlt) mit neu gescannten Einträgen derselben Datei zusammen
+    ///     -> Spielzeit, Cover, Erfolge bleiben, Duplikate verschwinden
+    ///  2. stellt sicher, dass jedes Spiel mit dem für seinen Ordner konfigurierten Emulator/Profil startet
+    ///  3. markiert Spiele ohne vorhandene Datei als "nicht installiert" (und wieder zurück)
+    ///  4. korrigiert Namen (Wii-U-Titel aus meta.xml, "Legend of Zelda, The" -> "The Legend of Zelda")
+    ///     und lädt bei Bedarf Cover/Hintergrund/Beschreibung über IGDB nach
+    /// </summary>
+    internal class LibraryMaintenance
+    {
+        private static readonly Guid IgdbId = Guid.Parse("000001db-dbd1-46c6-b5d0-b1ba559d10e4");
+        private static readonly Regex Article = new Regex(@"^(?<a>.+?), (?<art>The|A|An)(?<rest>(\s*[-:].*)?)$", RegexOptions.Compiled);
+        private static readonly Regex TitleId = new Regex(@"\[(0005[0-9a-fA-F]{12})\]", RegexOptions.Compiled);
+        private readonly IPlayniteAPI api;
+        private readonly EmulationConfig cfg;
+        private readonly Reporter rep;
+        private readonly object runLock = new object();
+
+        public LibraryMaintenance(IPlayniteAPI api, EmulationConfig cfg, Reporter rep)
+        {
+            this.api = api; this.cfg = cfg; this.rep = rep;
+        }
+
+        private class Entry { public Game Game; public string Path; public bool Exists; }
+
+        public void Run()
+        {
+            lock (runLock)
+            {
+                try { RunInternal(); }
+                catch (Exception e) { rep.Line("ERROR in library maintenance: " + e); }
+            }
+        }
+
+        private void RunInternal()
+        {
+            var db = api.Database;
+            var entries = db.Games
+                .Where(g => g.Roms != null && g.Roms.Count > 0 && g.GameActions != null && g.GameActions.Any(a => a.Type == GameActionType.Emulator))
+                .Select(g =>
+                {
+                    var p = SafeExpand(g, g.Roms[0].Path);
+                    return new Entry { Game = g, Path = p, Exists = !string.IsNullOrEmpty(p) && (File.Exists(p) || Directory.Exists(p)) };
+                }).ToList();
+
+            var update = new HashSet<Game>();
+            var needMeta = new List<Game>();
+            var stale = entries.Where(e => !e.Exists).ToList();
+
+            // 1) Zusammenführen – 4.0 (A9): nur noch vorschlagen; ausgeführt wird erst nach Rückfrage im Duplikat-Dialog
+            foreach (var n in entries.Where(e => e.Exists && UnderRoot(e.Path)).ToList())
+            {
+                var o = stale.FirstOrDefault(s => SameRom(s.Path, n.Path));
+                if (o == null) continue;
+                stale.Remove(o);
+                Guid oid = o.Game.Id, nid = n.Game.Id;
+                Duplicates.Current?.SuggestMerge(o.Game, n.Game, L.T("same file ") + Path.GetFileName(n.Path), () => MergeNow(oid, nid));
+            }
+
+            // 2) + 4) Emulator/Profil/Plattform/Name prüfen
+            foreach (var e in entries.Where(x => x.Exists && UnderRoot(x.Path)))
+            {
+                var g = e.Game;
+                var sc = BestScanner(e.Path);
+                if (sc != null)
+                {
+                    var act = g.GameActions.FirstOrDefault(a => a.Type == GameActionType.Emulator && a.IsPlayAction) ?? g.GameActions.First(a => a.Type == GameActionType.Emulator);
+                    if (act.EmulatorId != sc.EmulatorId || act.EmulatorProfileId != sc.EmulatorProfileId || act.OverrideDefaultArgs)
+                    {
+                        act.EmulatorId = sc.EmulatorId; act.EmulatorProfileId = sc.EmulatorProfileId;
+                        act.OverrideDefaultArgs = false; act.AdditionalArguments = null; act.Arguments = null;
+                        update.Add(g);
+                        rep.Line($"Launch command corrected: {g.Name} -> {db.Emulators[sc.EmulatorId]?.Name}");
+                    }
+                    if (sc.OverridePlatformId != Guid.Empty && (g.PlatformIds == null || g.PlatformIds.Count != 1 || g.PlatformIds[0] != sc.OverridePlatformId))
+                    {
+                        g.PlatformIds = new List<Guid> { sc.OverridePlatformId };
+                        update.Add(g);
+                    }
+                }
+                var newName = BetterName(g.Name, e.Path);
+                // R4: MAME sets imported under their short name ("sengekis") -> title from RetroArch's MAME.rdb
+                if (newName == null && MameNames.IsShortName(g.Name, e.Path) && IsArcade(g)) newName = MameNames.Title(api, g.Name);
+                else if (newName == null && IsArcade(g)) newName = MameNames.StripVersion(g.Name);
+                if (newName != null && newName != g.Name)
+                {
+                    rep.Line($"Name corrected: '{g.Name}' -> '{newName}'");
+                    g.Name = newName;
+                    update.Add(g);
+                    if (string.IsNullOrEmpty(g.CoverImage)) needMeta.Add(g);
+                    SteamGridDb.Retry(api, g.Id); // new name -> new SteamGridDB match chance (ignore the 14-day ledger)
+                }
+                if (string.IsNullOrEmpty(g.CoverImage) && !needMeta.Contains(g) && FirstMetaAttempt(g.Id)) needMeta.Add(g);
+            }
+
+            // 3) Installationsstatus
+            foreach (var e in entries)
+            {
+                if (e.Game.IsInstalled != e.Exists)
+                {
+                    e.Game.IsInstalled = e.Exists;
+                    update.Add(e.Game);
+                    rep.Line((e.Exists ? "Available again: " : "File missing -> not installed: ") + e.Game.Name);
+                }
+            }
+
+            if (update.Count > 0)
+            {
+                using (db.BufferedUpdate())
+                {
+                    foreach (var g in update) db.Games.Update(g);
+                }
+                rep.Line($"Library maintenance: {update.Count} updated");
+            }
+
+            foreach (var g in needMeta) DownloadMetadata(g);
+        }
+
+        /// <summary>Zusammenführen nach Rückfrage: alter Eintrag übernimmt Datei/Startbefehl des neuen, der neue wird entfernt.</summary>
+        private bool MergeNow(Guid oldId, Guid newId)
+        {
+            lock (runLock)
+            {
+                var db = api.Database;
+                var og = db.Games[oldId]; var ng = db.Games[newId];
+                if (og == null || ng == null || ng.Roms == null || ng.Roms.Count == 0) { rep.Line("Merge skipped: entry no longer exists"); return false; }
+                og.Roms = new ObservableCollection<GameRom>(ng.Roms.Select(r => new GameRom(r.Name, Clean(SafeExpand(ng, r.Path)))));
+                og.InstallDirectory = ng.InstallDirectory;
+                og.GameActions = new ObservableCollection<GameAction>((ng.GameActions ?? new ObservableCollection<GameAction>()).Select(CopyAction));
+                og.PlatformIds = ng.PlatformIds?.ToList();
+                og.IsInstalled = true;
+                if (string.IsNullOrEmpty(og.CoverImage) && !string.IsNullOrEmpty(ng.CoverImage)) og.CoverImage = CopyFile(ng.CoverImage, og.Id);
+                if (string.IsNullOrEmpty(og.BackgroundImage) && !string.IsNullOrEmpty(ng.BackgroundImage)) og.BackgroundImage = CopyFile(ng.BackgroundImage, og.Id);
+                if (string.IsNullOrEmpty(og.Icon) && !string.IsNullOrEmpty(ng.Icon)) og.Icon = CopyFile(ng.Icon, og.Id);
+                using (db.BufferedUpdate()) { db.Games.Update(og); db.Games.Remove(ng.Id); }
+                rep.Line($"Merged: '{og.Name}' takes over {og.Roms[0].Path} (duplicate '{ng.Name}' removed)");
+                return true;
+            }
+        }
+
+        // ---------------- Hilfen ----------------
+
+        private string SafeExpand(Game g, string path)
+        {
+            try { return Clean(api.ExpandGameVariables(g, path ?? "")); } catch { return path; }
+        }
+
+        private static string Clean(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return p;
+            try { return Path.GetFullPath(p); } catch { return p; }
+        }
+
+        private HashSet<Guid> attempted;
+        private string AttemptFile => Path.Combine(rep.DataDir, "metadata-versucht.txt");
+
+        private bool FirstMetaAttempt(Guid id)
+        {
+            if (attempted == null)
+            {
+                attempted = new HashSet<Guid>();
+                if (File.Exists(AttemptFile)) foreach (var l in File.ReadAllLines(AttemptFile)) { if (Guid.TryParse(l, out var g)) attempted.Add(g); }
+            }
+            if (!attempted.Add(id)) return false;
+            try { File.AppendAllText(AttemptFile, id + Environment.NewLine); } catch { }
+            return true;
+        }
+
+        private bool UnderRoot(string p) => p != null && p.StartsWith(cfg.RomRoot.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
+        private static bool SameRom(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            var ta = TitleId.Match(a); var tb = TitleId.Match(b);
+            if (ta.Success && tb.Success) return string.Equals(ta.Groups[1].Value, tb.Groups[1].Value, StringComparison.OrdinalIgnoreCase)
+                                                && string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private GameScannerConfig BestScanner(string path)
+        {
+            var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+            var cands = api.Database.GameScanners.Where(s => !string.IsNullOrEmpty(s.Directory) &&
+                path.StartsWith(s.Directory.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (cands.Count <= 1) return cands.FirstOrDefault();
+            return cands.FirstOrDefault(s => EmuInfo.ProfileExtensions(api, s).Contains(ext)) ?? cands.First();
+        }
+
+        private static GameAction CopyAction(GameAction a)
+        {
+            return new GameAction
+            {
+                Type = a.Type, Name = a.Name, IsPlayAction = a.IsPlayAction, EmulatorId = a.EmulatorId, EmulatorProfileId = a.EmulatorProfileId,
+                OverrideDefaultArgs = a.OverrideDefaultArgs, Arguments = a.Arguments, AdditionalArguments = a.AdditionalArguments,
+                Path = a.Path, WorkingDir = a.WorkingDir, TrackingMode = a.TrackingMode, TrackingPath = a.TrackingPath,
+                InitialTrackingDelay = a.InitialTrackingDelay, TrackingFrequency = a.TrackingFrequency, Script = a.Script
+            };
+        }
+
+        private string CopyFile(string dbFile, Guid target)
+        {
+            try
+            {
+                var full = api.Database.GetFullFilePath(dbFile);
+                return File.Exists(full) ? api.Database.AddFile(full, target) : null;
+            }
+            catch { return null; }
+        }
+
+        private bool IsArcade(Game g) =>
+            g.PlatformIds != null && g.PlatformIds.Any(id => { var n = api.Database.Platforms[id]?.Name ?? ""; return n.IndexOf("Arcade", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("MAME", StringComparison.OrdinalIgnoreCase) >= 0; });
+
+        /// <summary>Liefert einen besseren Namen oder null.</summary>
+        internal static string BetterName(string name, string romPath)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            if (romPath != null && romPath.EndsWith(".rpx", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(name, Path.GetFileNameWithoutExtension(romPath), StringComparison.OrdinalIgnoreCase))
+            {
+                var meta = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(romPath), "..", "meta", "meta.xml"));
+                if (File.Exists(meta))
+                {
+                    try
+                    {
+                        var x = XDocument.Load(meta);
+                        var ln = x.Root?.Element("longname_de")?.Value;
+                        if (string.IsNullOrWhiteSpace(ln)) ln = x.Root?.Element("longname_en")?.Value;
+                        if (!string.IsNullOrWhiteSpace(ln))
+                        {
+                            ln = Regex.Replace(ln, @"\s+", " ").Trim();
+                            // "THE LEGEND OF ZELDA The Wind Waker HD" -> Großbuchstaben-Präfix glätten
+                            return Regex.Replace(ln, @"\b([A-Z]{2,})\b", m => m.Value.Length <= 3 && m.Value != "THE" ? m.Value : m.Value.Substring(0, 1) + m.Value.Substring(1).ToLowerInvariant());
+                        }
+                    }
+                    catch { }
+                }
+                // Fallback: Ordnername ohne [..]-Tags
+                var folder = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(romPath)) ?? "");
+                folder = Regex.Replace(folder, @"\s*\[[^\]]*\]", "").Trim();
+                if (!string.IsNullOrEmpty(folder)) return folder;
+            }
+            var m2 = Article.Match(name);
+            if (m2.Success) return (m2.Groups["art"].Value + " " + m2.Groups["a"].Value + m2.Groups["rest"].Value).Trim();
+            return null;
+        }
+
+        /// <summary>Cover, Hintergrund, Beschreibung und Datum über das eingebaute IGDB-Plugin laden.</summary>
+        public void DownloadMetadata(Game g)
+        {
+            try
+            {
+                var plugin = api.Addons.Plugins.OfType<MetadataPlugin>().FirstOrDefault(p => p.Id == IgdbId);
+                if (plugin == null) { rep.Line("IGDB plugin not found"); return; }
+                using (var prov = plugin.GetMetadataProvider(new MetadataRequestOptions(g, true)))
+                {
+                    var args = new GetMetadataFieldArgs();
+                    var fields = prov.AvailableFields ?? new List<MetadataField>();
+                    if (string.IsNullOrEmpty(g.CoverImage) && fields.Contains(MetadataField.CoverImage)) g.CoverImage = Store(prov.GetCoverImage(args), g.Id);
+                    if (string.IsNullOrEmpty(g.BackgroundImage) && fields.Contains(MetadataField.BackgroundImage)) g.BackgroundImage = Store(prov.GetBackgroundImage(args), g.Id);
+                    if (string.IsNullOrEmpty(g.Description) && fields.Contains(MetadataField.Description)) g.Description = prov.GetDescription(args);
+                    if (g.ReleaseDate == null && fields.Contains(MetadataField.ReleaseDate)) g.ReleaseDate = prov.GetReleaseDate(args);
+                }
+                api.Database.Games.Update(g);
+                rep.Line($"Metadata reloaded: {g.Name} (cover={!string.IsNullOrEmpty(g.CoverImage)})");
+            }
+            catch (Exception e) { rep.Line("Metadata for " + g.Name + " failed: " + e.Message); }
+        }
+
+        private string Store(MetadataFile f, Guid gameId)
+        {
+            if (f == null) return null;
+            var tmp = Path.Combine(Path.GetTempPath(), "consolehub_" + Guid.NewGuid() + Path.GetExtension(f.FileName ?? f.Path ?? ".jpg"));
+            try
+            {
+                if (f.HasImageData && f.Content != null) File.WriteAllBytes(tmp, f.Content);
+                else if (!string.IsNullOrEmpty(f.Path) && f.Path.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                    using (var wc = new TimedWebClient()) wc.DownloadFile(f.Path, tmp);
+                }
+                else if (!string.IsNullOrEmpty(f.Path) && File.Exists(f.Path)) tmp = f.Path;
+                else return null;
+                return api.Database.AddFile(tmp, gameId);
+            }
+            catch { return null; }
+            finally { try { if (tmp.Contains("consolehub_") && File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }
+    }
+}

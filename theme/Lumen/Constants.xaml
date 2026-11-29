@@ -1,0 +1,259 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    mc:Ignorable="d">
+
+    <!-- 4.0 S5c: Lumen's own theme texts (English default; the plugin replaces them when German is selected) -->
+    <sys:String x:Key="Str.Select">Select</sys:String>
+    <sys:String x:Key="Str.BackToShelf">Back to shelf</sys:String>
+    <sys:String x:Key="Str.Favorite">&#x2665; Favorite</sys:String>
+    <sys:String x:Key="Str.Started">Launched</sys:String>
+    <sys:String x:Key="Str.Rating">Rating</sys:String>
+    <sys:String x:Key="Str.Back">Back</sys:String>
+    <sys:String x:Key="Str.InstalledDot">&#x25CF; Installed</sys:String>
+    <sys:String x:Key="Str.NotInstalledDot">&#x25CF; Not installed</sys:String>
+    <sys:String x:Key="Str.InstalledCheck">&#x2713; Installed</sys:String>
+    <sys:String x:Key="Str.NotInstalled">Not installed</sys:String>
+    <sys:String x:Key="Str.Installed">Installed</sys:String>
+
+    <!-- ============ LUMEN – Design-System ============ -->
+    <!-- Grundtöne: tiefes Blauschwarz, Flächen in feinen Abstufungen, ein Akzent (Blau -> Violett) -->
+    <Color x:Key="BlackColor">#FF000000</Color>
+    <Color x:Key="WhiteColor">#FFFFFFFF</Color>
+    <Color x:Key="BaseColor">#FF07070C</Color>
+    <Color x:Key="SurfaceColor">#FF12131C</Color>
+    <Color x:Key="SurfaceRaisedColor">#FF1B1D29</Color>
+    <Color x:Key="AccentColor">#FF86A8FF</Color>
+    <Color x:Key="AccentAltColor">#FFB7A2FF</Color>
+    <Color x:Key="SuccessColor">#FF4ADE80</Color>
+
+    <!-- Schlüssel, die Playnites Standard-Ansichten verwenden -->
+    <Color x:Key="GlyphColor">#FFDCE1EC</Color>
+    <Color x:Key="GlyphLightColor">#FFF3F5FB</Color>
+    <Color x:Key="SelectionLightColor">#FF3A4256</Color>
+    <Color x:Key="OverlayColor">#59050609</Color><!-- 4.0 board parity: child windows keep the scene visible; sheets/bands bring their own backing -->
+    <Color x:Key="ControlBackgroundColor">#FF222837</Color>
+    <Color x:Key="ControlBackgroundColorDark">#FF12151D</Color>
+    <Color x:Key="TextColor">#FFF3F5FB</Color>
+    <Color x:Key="TextColorDark">#9EF3F5FB</Color>
+
+    <SolidColorBrush x:Key="TextBrush" Color="{DynamicResource TextColor}" />
+    <SolidColorBrush x:Key="TextBrushDark" Color="{DynamicResource TextColorDark}" />
+    <SolidColorBrush x:Key="GlyphBrush" Color="{DynamicResource GlyphColor}" />
+    <SolidColorBrush x:Key="GlyphLightBrush" Color="{DynamicResource GlyphLightColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="{DynamicResource ControlBackgroundColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundDarkBrush" Color="{DynamicResource ControlBackgroundColorDark}" />
+    <SolidColorBrush x:Key="SelectionLightBrush" Color="{DynamicResource SelectionLightColor}" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="{DynamicResource OverlayColor}" />
+    <SolidColorBrush x:Key="CheckBoxCheckMarkBkBrush" Color="{DynamicResource ControlBackgroundColorDark}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{DynamicResource SurfaceColor}" />
+    <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="{DynamicResource SurfaceRaisedColor}" />
+    <SolidColorBrush x:Key="GlassBrush" Color="#33FFFFFF" />
+    <!-- Boxshelf-Glas: dunkel getönt mit feiner heller Kante -->
+    <SolidColorBrush x:Key="GlassDarkBrush" Color="#99080A14" />
+    <SolidColorBrush x:Key="DrawerBrush" Color="#E808090F" />
+    <SolidColorBrush x:Key="PillSelectedBrush" Color="#FFEBEBF0" />
+    <SolidColorBrush x:Key="PillSelectedTextBrush" Color="#FF10121A" />
+    <!-- 4.0 S3R (concept v2): idle secondary button/chip fill, no border (Tokens.ButtonIdle); sheet = Base at 97 % (Tokens.SheetSolid-ish) -->
+    <SolidColorBrush x:Key="ButtonIdleBrush" Color="#1AFFFFFF" />
+    <Color x:Key="Sheet.0">#0007070C</Color>
+    <Color x:Key="Sheet.Mid">#DB07070C</Color>
+    <Color x:Key="Sheet.Solid">#F707070C</Color>
+    <!-- sheet from the right edge (menus): fades out of the scene, no box; band = dialog strip across the screen -->
+    <LinearGradientBrush x:Key="LumenSheetRightBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#0007070C" Offset="0" />
+        <GradientStop Color="#DB07070C" Offset="0.2" />
+        <GradientStop Color="#F707070C" Offset="0.38" />
+    </LinearGradientBrush>
+    <!-- 4.0 board parity: accent bar = blue to violet, left to right (literal colours: DynamicResource inside a brush resource did not resolve) -->
+    <LinearGradientBrush x:Key="LumenAccentBarBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#FF86A8FF" Offset="0" />
+        <GradientStop Color="#FFB7A2FF" Offset="1" />
+    </LinearGradientBrush>
+    <!-- 4.0 board parity (Shelf-new): the shelf scene fades to the base colour at the top and under the info block -->
+    <LinearGradientBrush x:Key="LumenShelfShadeBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#FF07070C" Offset="0" />
+        <GradientStop Color="#F207070C" Offset="0.12" />
+        <GradientStop Color="#0007070C" Offset="0.24" />
+        <GradientStop Color="#0007070C" Offset="0.66" />
+        <GradientStop Color="#E607070C" Offset="0.80" />
+        <GradientStop Color="#FF07070C" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LumenBandBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#0007070C" Offset="0" />
+        <GradientStop Color="#F207070C" Offset="0.18" />
+        <GradientStop Color="#F207070C" Offset="0.82" />
+        <GradientStop Color="#0007070C" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="InkDimBrush" Color="#9EF3F5FB" />
+    <SolidColorBrush x:Key="GlassSubtleBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="HairlineBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFFF7A7A" />
+
+    <LinearGradientBrush x:Key="AccentBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{DynamicResource AccentColor}" Offset="0" />
+        <GradientStop Color="{DynamicResource AccentAltColor}" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Fokus-Rahmen: hell, mit leichtem Akzent-Verlauf -->
+    <SolidColorBrush x:Key="SelectionBrush" Color="#FFEBEBF0" />
+
+    <!-- Schriften: Windows-11-Systemschrift (Segoe UI Variable) – modern und auf TV-Distanz gut lesbar -->
+    <FontFamily x:Key="FontUi">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontTitilliumWeb">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontTitilliumWebLight">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontTitilliumWebBold">Segoe UI Variable Display Semibold, Segoe UI Semibold</FontFamily>
+    <!-- breite Schrift für Überschriften; das Konsolen-Hub-Plugin ersetzt diese Schlüssel durch Mona Sans aus Fonts\ -->
+    <FontFamily x:Key="FontWide">Segoe UI Variable Display Semibold, Segoe UI Semibold</FontFamily>
+
+    <sys:Double x:Key="FontSizeSmall">18</sys:Double>
+    <sys:Double x:Key="FontSize">22</sys:Double>
+    <sys:Double x:Key="FontSizeLarge">28</sys:Double>
+    <sys:Double x:Key="FontSizeHero">64</sys:Double>
+
+    <sys:Double x:Key="FilterPanelWidth">340</sys:Double>
+    <GridLength x:Key="ProgressWindowWidth">680</GridLength>
+    <CornerRadius x:Key="CardRadius">14</CornerRadius>
+    <CornerRadius x:Key="PillRadius">20</CornerRadius>
+
+    <!-- ============ 4.0 tokens (mirrored in plugin/src/Tokens.cs - keep values identical) ============ -->
+    <!-- Radius -->
+    <CornerRadius x:Key="Radius.XS">4</CornerRadius>
+    <CornerRadius x:Key="Radius.S">8</CornerRadius>
+    <CornerRadius x:Key="Radius.M">14</CornerRadius>
+    <CornerRadius x:Key="Radius.L">20</CornerRadius>
+    <CornerRadius x:Key="Radius.XL">28</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
+    <!-- Spacing (4-pt grid) -->
+    <sys:Double x:Key="Space.XS">4</sys:Double>
+    <sys:Double x:Key="Space.S">8</sys:Double>
+    <sys:Double x:Key="Space.M">12</sys:Double>
+    <sys:Double x:Key="Space.L">16</sys:Double>
+    <sys:Double x:Key="Space.XL">24</sys:Double>
+    <sys:Double x:Key="Space.XXL">32</sys:Double>
+    <!-- Type scale -->
+    <sys:Double x:Key="Type.Caption">15</sys:Double>
+    <sys:Double x:Key="Type.Small">18</sys:Double>
+    <sys:Double x:Key="Type.Body">22</sys:Double>
+    <sys:Double x:Key="Type.Title">28</sys:Double>
+    <sys:Double x:Key="Type.Display">40</sys:Double>
+    <sys:Double x:Key="Type.Hero">64</sys:Double>
+    <!-- Motion -->
+    <Duration x:Key="Motion.Press">0:0:0.07</Duration>
+    <Duration x:Key="Motion.Fast">0:0:0.15</Duration>
+    <Duration x:Key="Motion.Std">0:0:0.25</Duration>
+    <Duration x:Key="Motion.Medium">0:0:0.35</Duration>
+    <Duration x:Key="Motion.Slow">0:0:0.45</Duration>
+    <Duration x:Key="Motion.Long">0:0:0.8</Duration>
+    <CubicEase x:Key="Ease.Out" EasingMode="EaseOut" />
+    <CubicEase x:Key="Ease.InOut" EasingMode="EaseInOut" />
+    <!-- Glass layers -->
+    <Color x:Key="WarningColor">#FFFF7A7A</Color>
+    <Color x:Key="HairlineColor">#29FFFFFF</Color>
+    <Color x:Key="GlassSubtleColor">#14FFFFFF</Color>
+    <Color x:Key="DrawerColor">#E808090F</Color>
+    <!-- Focus -->
+    <sys:Double x:Key="Focus.RingThickness">2.5</sys:Double>
+    <Thickness x:Key="Focus.RingMargin">-5</Thickness>
+    <!-- Brand dots (console filter presets) -->
+    <SolidColorBrush x:Key="Brand.NintendoBrush" Color="#FFE60012" />
+    <SolidColorBrush x:Key="Brand.PlayStationBrush" Color="#FF3B74FF" />
+    <SolidColorBrush x:Key="Brand.XboxBrush" Color="#FF3DBA3D" />
+    <SolidColorBrush x:Key="Brand.SegaBrush" Color="#FF19C3E6" />
+    <SolidColorBrush x:Key="Brand.RetroBrush" Color="#FFF2A33A" />
+    <!-- Status pills (soft background + readable text on it) -->
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#3330D158" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#FF7CE89A" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#40FF453A" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#FFFF8A80" />
+    <SolidColorBrush x:Key="AccentAltSoftBrush" Color="#33B7A2FF" />
+    <SolidColorBrush x:Key="LoveSoftBrush" Color="#33FF5C8A" />
+    <SolidColorBrush x:Key="LoveBrush" Color="#FFFF8FB0" />
+    <SolidColorBrush x:Key="SelectionTintBrush" Color="#3086A8FF" />
+    <SolidColorBrush x:Key="ScrimStrongBrush" Color="#AA000000" />
+    <!-- Panel gradient (same as plugin Tokens.PanelTop/PanelBottom) -->
+    <Color x:Key="PanelTopColor">#F5161B28</Color>
+    <Color x:Key="PanelBottomColor">#F50B0D14</Color>
+    <!-- Fades: transparent → solid of the surface below (gradient stops) -->
+    <Color x:Key="Fade.Base0">#0007070C</Color>
+    <Color x:Key="Fade.Base50">#8007070C</Color>
+    <Color x:Key="Fade.Drawer0">#0008090F</Color>
+    <Color x:Key="Fade.Drawer100">#FF08090F</Color>
+    <Color x:Key="Fade.Card0">#000A0C11</Color>
+    <Color x:Key="Fade.Card90">#E60A0C11</Color>
+    <!-- Card surfaces (shelf items) -->
+    <SolidColorBrush x:Key="CardBrush" Color="#FF0A0C11" />
+    <SolidColorBrush x:Key="CardScrimBrush" Color="#B30A0C11" />
+    <SolidColorBrush x:Key="CardRaisedBrush" Color="#CC151922" />
+    <!-- TV safe area at 1080p (Xbox guidance: 96 px sides, 40 px top/bottom) -->
+    <Thickness x:Key="Screen.SafeMargin">96,40,96,40</Thickness>
+
+    <Style x:Key="TextBlockBaseStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize}" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontUi}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+    </Style>
+
+    <!-- Hintergründe -->
+    <RadialGradientBrush x:Key="MainBackgourndBrush" Center="0.5,0.46" GradientOrigin="0.5,0.46" RadiusX="0.75" RadiusY="0.9">
+        <GradientStop Color="#FF151829" Offset="0" />
+        <GradientStop Color="#FF07070C" Offset="0.72" />
+    </RadialGradientBrush>
+    <!-- Abdunklung über dem Spiel-Hintergrund + Vignette (Hüllen sollen leuchten) -->
+    <SolidColorBrush x:Key="BackdropDimBrush" Color="#CC07070C" />
+    <LinearGradientBrush x:Key="ShelfFloorBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#0007070C" Offset="0" />
+        <GradientStop Color="#0007070C" Offset="0.675" />
+        <GradientStop Color="#9907070C" Offset="0.70" />
+        <GradientStop Color="#F407070C" Offset="0.92" />
+        <GradientStop Color="#FF07070C" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="VignetteBrush" Center="0.5,0.42" GradientOrigin="0.5,0.42" RadiusX="0.8" RadiusY="0.7">
+        <GradientStop Color="#0007070C" Offset="0.35" />
+        <GradientStop Color="#CC07070C" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="TopBottomShadeBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#9907070C" Offset="0" />
+        <GradientStop Color="#0007070C" Offset="0.18" />
+        <GradientStop Color="#0007070C" Offset="0.78" />
+        <GradientStop Color="#B307070C" Offset="1" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="TopBarBackgroundBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="BottomBarBackgroundBrush" Color="Transparent" />
+
+    <LinearGradientBrush x:Key="OverlayMenuBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F70C0D15" Offset="0" />
+        <GradientStop Color="#F707070C" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Lesbarkeit über Spiel-Hintergründen -->
+    <LinearGradientBrush x:Key="HeroScrimLeft" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#F00A0C11" Offset="0" />
+        <GradientStop Color="#B30A0C11" Offset="0.35" />
+        <GradientStop Color="#330A0C11" Offset="0.7" />
+        <GradientStop Color="#000A0C11" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroScrimBottom" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#000A0C11" Offset="0" />
+        <GradientStop Color="#990A0C11" Offset="0.45" />
+        <GradientStop Color="#FA0A0C11" Offset="0.8" />
+        <GradientStop Color="#FF0A0C11" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroScrimTop" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#CC0A0C11" Offset="0" />
+        <GradientStop Color="#000A0C11" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GameDetailsBackgroundBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#FA0A0C11" Offset="0" />
+        <GradientStop Color="#D90A0C11" Offset="0.45" />
+        <GradientStop Color="#400A0C11" Offset="1" />
+    </LinearGradientBrush>
+
+    <DropShadowEffect x:Key="TextShadow" ShadowDepth="0" BlurRadius="18" Opacity="0.85" Color="Black" RenderingBias="Quality" />
+</ResourceDictionary>

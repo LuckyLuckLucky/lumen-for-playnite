@@ -1,0 +1,136 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Style x:Key="GameMenuButton" BasedOn="{StaticResource {x:Type ButtonEx}}" TargetType="ButtonEx">
+        <Setter Property="Margin" Value="2,2,2,2" />
+    </Style>
+
+    <!-- 4.0 S5e (concept v2 "game menu"): sheet at the right edge that fades out of the scene, no box.
+         Playnite centres this window's content, so a left margin of (1920 - width) puts the sheet flush right. -->
+    <LinearGradientBrush x:Key="LumenSheetRightBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#0007070C" Offset="0" />
+        <GradientStop Color="#E607070C" Offset="0.16" />
+        <GradientStop Color="#FA07070C" Offset="0.32" />
+    </LinearGradientBrush>
+    <Style x:Key="GameMenuBorder" TargetType="Border">
+        <Setter Property="Width" Value="820" />
+        <Setter Property="Margin" Value="1100,0,0,0" />
+        <Setter Property="Padding" Value="230,60,96,60" />
+        <Setter Property="Background" Value="{DynamicResource LumenSheetRightBrush}" />
+    </Style>
+
+    <Style x:Key="GameMenuHeaderText" BasedOn="{StaticResource TextBlockBaseStyle}" TargetType="TextBlock" >
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Padding" Value="16,18,16,12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontDisplay}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="34" />
+    </Style>
+
+    <!-- header (board Submenu-v2): cover + letter-spaced eyebrow + title + subtitle, filled by the Konsolen-Hub when the menu opens;
+         the plain eyebrow + title below is the fallback while the element is empty -->
+    <DataTemplate x:Key="GameMenuHeaderTemplate">
+        <Grid>
+            <ContentControl x:Name="ConsoleHub_MenuHeader" Focusable="False" />
+            <StackPanel Margin="16,0,16,22">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Content, ElementName=ConsoleHub_MenuHeader}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{Binding Platforms[0].Name, Converter={StaticResource StringToUpperCaseConverter}}" Style="{StaticResource TextBlockBaseStyle}" FontSize="16" FontWeight="Bold"
+                           Foreground="{DynamicResource InkDimBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Name}" Style="{DynamicResource GameMenuHeaderText}" Padding="0,4,0,0" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuPlayButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuInstallButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuFavoriesButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuVisibilityButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuHdrButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- remove = "danger": last, behind a divider, soft red (concept v2) -->
+    <DataTemplate x:Key="GameMenuRemoveButtonTemplate">
+        <StackPanel>
+            <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="-8,4,-8,14" />
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="12" Height="12" Fill="#FF9A9A" VerticalAlignment="Center" Margin="0,0,21,0"/>
+                <TextBlock Text="{Binding}" VerticalAlignment="Center" Foreground="#FF9A9A" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuUninstallButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuCustomActionButtonTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuCompletionStatusTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuSetFieldsTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="GameMenuExtensionsTemplate">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="12" Height="12" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}" Opacity="0.45" VerticalAlignment="Center" Margin="0,0,21,0"/>
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

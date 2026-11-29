@@ -1,0 +1,492 @@
+[
+ {
+  "kind": "console",
+  "key": "nes",
+  "name": "NES Console and Controller",
+  "author": "Darren.Hogan",
+  "url": "https://sketchfab.com/3d-models/ffd427134d5e44b4850628030aa66236",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\nes.glb"
+ },
+ {
+  "kind": "console",
+  "key": "snes",
+  "name": "Super Nintendo Game Console",
+  "author": "Laserdesign (3D scan)",
+  "url": "https://sketchfab.com/3d-models/1a6e9379d2de450c84523846668ef082",
+  "licence": "CC-BY-NC",
+  "nc": true,
+  "target": "_konsolen\\snes.glb"
+ },
+ {
+  "kind": "console",
+  "key": "n64",
+  "name": "Nintendo 64",
+  "author": "Ethanboor",
+  "url": "https://sketchfab.com/3d-models/816d53eca00e4f3192a8d23f62388472",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\n64.glb"
+ },
+ {
+  "kind": "console",
+  "key": "wii",
+  "name": "Nintendo Wii",
+  "author": "libblekibble",
+  "url": "https://sketchfab.com/3d-models/258447f719e84a2ca8b245d3d823c9ec",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\wii.glb"
+ },
+ {
+  "kind": "console",
+  "key": "wiiu",
+  "name": "Nintendo Wii U",
+  "author": "joshuagoldenburgh",
+  "url": "https://sketchfab.com/3d-models/2b1d5f3a3c1e4ee59cd40d50ba1e2922",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\wiiu.glb"
+ },
+ {
+  "kind": "console",
+  "key": "switch",
+  "name": "Nintendo Switch",
+  "author": "3dvachevsky",
+  "url": "https://sketchfab.com/3d-models/78009be398d142abb0b758238c209d01",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\switch.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ps1",
+  "name": "PlayStation 1 and DualShock",
+  "author": "krittsky",
+  "url": "https://sketchfab.com/3d-models/a64834af06bf4c569bfec185fc57580b",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ps1.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ps2",
+  "name": "Sony PlayStation 2",
+  "author": "Dolgov12",
+  "url": "https://sketchfab.com/3d-models/b53f858aa1584229a7f906239fc158a2",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ps2.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ps3",
+  "name": "Sony Playstation 3",
+  "author": "3D-Models-Geek",
+  "url": "https://sketchfab.com/3d-models/11306cddea7440a6929f3f2c00c38072",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ps3.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ps4",
+  "name": "PS4 Recreation (No Logos)",
+  "author": "hamraj15",
+  "url": "https://sketchfab.com/3d-models/fadc25f03e634b04bf490af6f1dcec40",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ps4.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ps5",
+  "name": "PS5",
+  "author": "rtql8d",
+  "url": "https://sketchfab.com/3d-models/d788de3735964151a3e24fd59c0f1956",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ps5.glb"
+ },
+ {
+  "kind": "console",
+  "key": "x360",
+  "name": "XBox 360 (Black)",
+  "author": "robbryantjr",
+  "url": "https://sketchfab.com/3d-models/f65ac4721fd34dd8a8b63adfa712f5b8",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\x360.glb"
+ },
+ {
+  "kind": "console",
+  "key": "xone",
+  "name": "Xbox One",
+  "author": "matthewgromov199",
+  "url": "https://sketchfab.com/3d-models/7b294efc49bc49b59b142771dfb3140f",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\xone.glb"
+ },
+ {
+  "kind": "console",
+  "key": "xsx",
+  "name": "XBOX SERIES X",
+  "author": "penpcm",
+  "url": "https://sketchfab.com/3d-models/29460c063c7b4046aea8be633f90210e",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\xsx.glb"
+ },
+ {
+  "kind": "console",
+  "key": "md",
+  "name": "Sega Genesis",
+  "author": "kaveshkoli3",
+  "url": "https://sketchfab.com/3d-models/d1487aa8b216490ba7c414b95531479e",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\md.glb"
+ },
+ {
+  "kind": "console",
+  "key": "sms",
+  "name": "Sega Master System",
+  "author": "dark_igorek",
+  "url": "https://sketchfab.com/3d-models/0ec998c9b9de4e7f956cab56bbca3c0f",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\sms.glb"
+ },
+ {
+  "kind": "console",
+  "key": "saturn",
+  "name": "Sega Saturn",
+  "author": "milkmanfromhell",
+  "url": "https://sketchfab.com/3d-models/9b9e7ed7d627483493121f5a81a04748",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\saturn.glb"
+ },
+ {
+  "kind": "console",
+  "key": "dc",
+  "name": "Sega Dreamcast",
+  "author": "zerescas",
+  "url": "https://sketchfab.com/3d-models/f82d99e4739e42f4abfc37cb97918cfc",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\dc.glb"
+ },
+ {
+  "kind": "console",
+  "key": "gb",
+  "name": "Nintendo Game Boy (Original 1989)",
+  "author": "lokeig",
+  "url": "https://sketchfab.com/3d-models/ad2f6be906e948f793fe722bbae5d29c",
+  "licence": "CC-BY-NC",
+  "nc": true,
+  "target": "_konsolen\\gb.glb"
+ },
+ {
+  "kind": "console",
+  "key": "gbc",
+  "name": "Game Boy Color",
+  "author": "wikiti",
+  "url": "https://sketchfab.com/3d-models/03c6fe28d45244d2acd55486e3cfee19",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\gbc.glb"
+ },
+ {
+  "kind": "console",
+  "key": "ds",
+  "name": "Nintendo Ds",
+  "author": "KaboomAnimations",
+  "url": "https://sketchfab.com/3d-models/17bb501614e64d6cb7a92e39f5a71e83",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\ds.glb"
+ },
+ {
+  "kind": "console",
+  "key": "psp",
+  "name": "Sony PSP",
+  "author": "strov",
+  "url": "https://sketchfab.com/3d-models/dca89d10ec304d0cab76837750df7761",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\psp.glb"
+ },
+ {
+  "kind": "console",
+  "key": "vita",
+  "name": "PS Vita Slim PCH-2000",
+  "author": "MadeByYeshe",
+  "url": "https://sketchfab.com/3d-models/b68ef4821c9c426da5d09decee4c259d",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_konsolen\\vita.glb"
+ },
+ {
+  "kind": "hub",
+  "key": "server",
+  "name": "Server rack",
+  "author": "Crysis007-94",
+  "url": "https://sketchfab.com/3d-models/5320622f6c0741b7aed399bfa2965dc4",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_hub\\server.glb"
+ },
+ {
+  "kind": "hub",
+  "key": "apps",
+  "name": "Sony Trinitron PRL",
+  "author": "TinoD2 (retro TV)",
+  "url": "https://sketchfab.com/3d-models/dce3f599de634388aef1eaf49e3606bf",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "_hub\\apps.glb"
+ },
+ {
+  "kind": "case",
+  "key": "nes",
+  "name": "NES Cartridge – Super Mario Bros",
+  "author": "ConnorMartin",
+  "url": "https://sketchfab.com/3d-models/098096e53cfc4f42a2ec833aff20fbea",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "nes\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "famicom",
+  "name": "Famicom cartridge",
+  "author": "omkommersind",
+  "url": "https://sketchfab.com/3d-models/21220c700107410fbe543127dc49b286",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "famicom\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "snes",
+  "name": "Super Nintendo Cartridge",
+  "author": "SomeKevin",
+  "url": "https://sketchfab.com/3d-models/b2076d8a65d648ff99bf51ca9d5fca2a",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "snes\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "n64",
+  "name": "n64 cartridge",
+  "author": "milkmanfromhell",
+  "url": "https://sketchfab.com/3d-models/850607d366e9482dbb30f0bd0450f4fe",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "n64\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "gb",
+  "name": "Pokemon Cartridge (Gameboy)",
+  "author": "**already downloaded**",
+  "url": "https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "gb\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "gbc",
+  "name": "Pokemon Cartridge (Gameboy)",
+  "author": "**already downloaded**",
+  "url": "https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "gbc\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "gba",
+  "name": "Super Mario World 2 GBA Cartridge",
+  "author": "Ben.Manchester",
+  "url": "https://sketchfab.com/3d-models/4f1dca827eb844a5ba027091ef6d041a",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "gba\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "ds",
+  "name": "Nintendo DS Cartridge",
+  "author": "Pcwer",
+  "url": "https://sketchfab.com/3d-models/364e487e31fd4135b6c6941a0ffaba82",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "ds\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "3ds",
+  "name": "Nintendo DS Cartridge",
+  "author": "Pcwer",
+  "url": "https://sketchfab.com/3d-models/364e487e31fd4135b6c6941a0ffaba82",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "3ds\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "switch",
+  "name": "Nintendo Switch game Cartridge v2",
+  "author": "maxns1980",
+  "url": "https://sketchfab.com/3d-models/2e681c294545411d98eb61a98f2dba3e",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "switch\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "md",
+  "name": "Couple of Mega Drive / Genesis Cartridges",
+  "author": "**already downloaded**",
+  "url": "https://sketchfab.com/3d-models/c17dd351aa2743048430bf9a2b8af1dc",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "md\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "ps2",
+  "name": "DVD/PS2/Wii case",
+  "author": "MacDrawz",
+  "url": "https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "ps2\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "gc",
+  "name": "DVD/PS2/Wii case",
+  "author": "MacDrawz",
+  "url": "https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "gc\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "wii",
+  "name": "DVD/PS2/Wii case",
+  "author": "MacDrawz",
+  "url": "https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "wii\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "wiiu",
+  "name": "DVD/PS2/Wii case",
+  "author": "MacDrawz",
+  "url": "https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "wiiu\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "x360",
+  "name": "DVD/PS2/Wii case",
+  "author": "MacDrawz",
+  "url": "https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "x360\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "xbox",
+  "name": "Xbox Game case",
+  "author": "Tonino.",
+  "url": "https://sketchfab.com/3d-models/3011f68dc849456f82500e9dd7acfee2",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "xbox\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "xone",
+  "name": "Xbox Game case",
+  "author": "Tonino.",
+  "url": "https://sketchfab.com/3d-models/3011f68dc849456f82500e9dd7acfee2",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "xone\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "xsx",
+  "name": "Xbox Game case",
+  "author": "Tonino.",
+  "url": "https://sketchfab.com/3d-models/3011f68dc849456f82500e9dd7acfee2",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "xsx\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "ps1",
+  "name": "CD + Jewel Case",
+  "author": "bloobloo",
+  "url": "https://sketchfab.com/3d-models/f6c8386e76e54918b551ebdd276479dd",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "ps1\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "saturn",
+  "name": "CD + Jewel Case",
+  "author": "bloobloo",
+  "url": "https://sketchfab.com/3d-models/f6c8386e76e54918b551ebdd276479dd",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "saturn\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "dc",
+  "name": "CD + Jewel Case",
+  "author": "bloobloo",
+  "url": "https://sketchfab.com/3d-models/f6c8386e76e54918b551ebdd276479dd",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "dc\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "segacd",
+  "name": "CD + Jewel Case",
+  "author": "bloobloo",
+  "url": "https://sketchfab.com/3d-models/f6c8386e76e54918b551ebdd276479dd",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "segacd\\modell.glb"
+ },
+ {
+  "kind": "case",
+  "key": "psp",
+  "name": "PSP UMD",
+  "author": "cutlassdigital",
+  "url": "https://sketchfab.com/3d-models/c7948faaa2f14d65a0c701cebbf93729",
+  "licence": "CC-BY",
+  "nc": false,
+  "target": "psp\\modell.glb"
+ }
+]

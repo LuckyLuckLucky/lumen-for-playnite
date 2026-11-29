@@ -1,0 +1,41 @@
+﻿{
+  "Enabled": true,
+  "DeleteOriginals": false,
+  "OriginalsFolder": "_Originale (konvertiert)",
+  "StableSeconds": 45,
+  "Tools": {
+    "chdman": "%LUMEN%\\Tools\\chdman.exe",
+    "dolphintool": "%LUMEN%\\Emulators\\Dolphin\\DolphinTool.exe",
+    "maxcso": "%LUMEN%\\Tools\\maxcso.exe",
+    "zarchive": "%LUMEN%\\Tools\\zarchive.exe",
+    "romconverto": "%LUMEN%\\Tools\\rom-converto.exe"
+  },
+  "Rules": [
+    { "Method": "move", "Folders": [ "Nintendo Game boy" ], "From": [ "gbc" ], "MoveTo": "Nintendo Game Boy Color" },
+
+    { "Method": "chd-cd", "To": "chd",
+      "Folders": [ "Sony PlayStation", "Sega Saturn", "Sega Mega-CD", "Sega Dreamcast", "NEC PC Engine", "SNK Neo Geo CD", "Panasonic 3DO" ],
+      "From": [ "cue", "gdi", "ccd", "iso", "img" ] },
+    { "Method": "chd-dvd", "To": "chd", "Folders": [ "Sony PlayStation 2" ], "From": [ "iso" ] },
+    { "Method": "chd-cd", "To": "chd", "Folders": [ "Sony PlayStation 2" ], "From": [ "cue" ] },
+
+    { "Method": "rvz", "To": "rvz", "Folders": [ "Nintendo Gamecube", "Nintendo Wii" ], "From": [ "iso", "gcm", "wbfs", "ciso", "gcz", "wia" ] },
+    { "Method": "cso", "To": "cso", "Folders": [ "Sony PSP" ], "From": [ "iso" ] },
+    { "Method": "wua", "To": "wua", "Folders": [ "Nintendo Wii U" ] },
+    { "Method": "z3ds", "To": "zcci", "Folders": [ "Nintendo 3DS" ], "From": [ "3ds", "cci" ] },
+    { "Method": "z3ds", "To": "zcxi", "Folders": [ "Nintendo 3DS" ], "From": [ "cxi" ] },
+    { "Method": "z3ds", "To": "zcia", "Folders": [ "Nintendo 3DS" ], "From": [ "cia" ] },
+    { "Method": "z3ds", "To": "z3dsx", "Folders": [ "Nintendo 3DS" ], "From": [ "3dsx" ] },
+    { "Method": "zar", "To": "zar", "Folders": [ "Microsoft Xbox 360" ] },
+
+    { "Method": "zip", "To": "zip",
+      "Folders": [ "Nintendo Entertainment System", "Nintendo Super Entertainment System", "Nintendo 64", "Nintendo Game boy", "Nintendo Game Boy Color",
+                   "Nintendo Game Boy Advance", "Nintendo DS", "Nintendo Virtual Boy", "Nintendo Pokemon Mini",
+                   "Sega Master System", "Sega Mega Drive", "Sega Game Gear", "Sega 32X", "NEC PC Engine",
+                   "SNK Neo Geo Pocket", "Bandai WonderSwan", "Atari 2600", "Atari 7800", "Atari Lynx", "Atari Jaguar",
+                   "MSX", "Mattel Intellivision", "Magnavox Odyssey 2" ],
+      "From": [ "nes", "fds", "unf", "sfc", "smc", "n64", "z64", "v64", "gb", "gbc", "dmg", "gba", "nds", "vb", "min",
+                "sms", "md", "gen", "smd", "gg", "32x", "pce", "ngp", "ngc", "ws", "wsc", "a26", "a78", "lnx", "j64", "jag",
+                "rom", "mx1", "mx2", "int" ] }
+  ]
+}

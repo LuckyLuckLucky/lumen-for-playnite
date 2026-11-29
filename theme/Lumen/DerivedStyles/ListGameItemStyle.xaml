@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    mc:Ignorable="d">
+
+    <!--
+      Spielekachel
+      - Ruhezustand leicht verkleinert (0.92), Fokus = volle Größe -> nichts ragt über den sichtbaren Bereich hinaus
+      - Kachel wird als Bitmap auf der GPU zwischengespeichert (BitmapCache) -> flüssige Animation
+      - Maus: Hover zeigt den Rahmen halb, Klick wählt aus
+    -->
+    <Style x:Key="ListGameItemStyle" TargetType="ListBoxItem">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <ControlTemplate.Resources>
+                        <Storyboard x:Key="FocusedOn">
+                            <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15">
+                                <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15">
+                                <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="FocusFrame" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                            <DoubleAnimation Storyboard.TargetName="Dim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                        </Storyboard>
+                        <Storyboard x:Key="FocusedOff">
+                            <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX" To="0.92" Duration="0:0:0.15">
+                                <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY" To="0.92" Duration="0:0:0.15">
+                                <DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                            </DoubleAnimation>
+                            <DoubleAnimation Storyboard.TargetName="FocusFrame" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                            <DoubleAnimation Storyboard.TargetName="Dim" Storyboard.TargetProperty="Opacity" To="0.18" Duration="0:0:0.15" />
+                        </Storyboard>
+                    </ControlTemplate.Resources>
+
+                    <Grid Margin="{Settings FullscreenItemSpacingMargin}" RenderTransformOrigin="0.5,0.5"
+                          Background="Transparent"
+                          d:DataContext="{x:Static DesignMainViewModel.DesignSelectedGameIntance}">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="ScaleTransform" ScaleX="0.92" ScaleY="0.92" />
+                        </Grid.RenderTransform>
+
+                        <!-- Inhalt (Cover) – einmal gerendert, dann nur noch skaliert -->
+                        <Grid>
+                            <Grid.CacheMode>
+                                <BitmapCache RenderAtScale="1" SnapsToDevicePixels="True" EnableClearType="False" />
+                            </Grid.CacheMode>
+                            <ContentPresenter />   <!-- R7 (concept v2): no hairline frame around artwork -->
+                        </Grid>
+
+                        <!-- Abdunklung im Ruhezustand: hebt das fokussierte Cover hervor -->
+                        <Border x:Name="Dim" CornerRadius="{StaticResource CardRadius}" Background="{DynamicResource CardBrush}"
+                                Opacity="0.18" IsHitTestVisible="False" />
+
+                        <!-- Fokusrahmen liegt INNERHALB der Kachel -> wird nie abgeschnitten -->
+                        <Border x:Name="FocusFrame" Opacity="0" CornerRadius="{StaticResource CardRadius}" BorderThickness="3.5"
+                                BorderBrush="{DynamicResource SelectionBrush}" IsHitTestVisible="False" />
+                        <Border x:Name="HoverFrame" Opacity="0" CornerRadius="{StaticResource CardRadius}" BorderThickness="2.5"
+                                BorderBrush="{DynamicResource GlyphLightBrush}" IsHitTestVisible="False" />
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter Property="Panel.ZIndex" Value="90" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard Storyboard="{StaticResource FocusedOn}" />
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard Storyboard="{StaticResource FocusedOff}" />
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsFocused" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="HoverFrame" Property="Opacity" Value="0.8" />
+                            <Setter TargetName="Dim" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

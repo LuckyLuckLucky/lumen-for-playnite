@@ -1,0 +1,384 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    mc:Ignorable="d">
+
+    <!--
+      Lumen V2 – "Regal"
+      Mitte: 3D-Regal mit echten Hüllen (Plugin-Element ConsoleHub_Shelf). Playnites Spieleliste liegt unsichtbar darunter
+      und übernimmt Auswahl/Steuerung. Ohne Plugin bleibt die normale Kachelliste sichtbar.
+      Oben: Reiter als Glas-Pille (LB/RB), rechts Uhr. Unten: Titel unter der Hülle, Tastenhinweise als Glas-Pille.
+      Detailansicht öffnet sich als Schublade rechts, das Regal rückt nach links.
+    -->
+
+    <!-- blendet Bereiche aus, solange die Detail-Schublade offen ist -->
+    <Style x:Key="LumenHideOnDetails" TargetType="FrameworkElement">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding GameDetailsVisible}" Value="True">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.ExitActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="LumenGlassPill" TargetType="Border">
+        <Setter Property="CornerRadius" Value="26" />
+        <Setter Property="Background" Value="{DynamicResource GlassDarkBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style TargetType="{x:Type Main}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Main}">
+                    <Grid x:Name="PART_MainHost"
+                          d:DesignWidth="{StaticResource DesignWidth}"
+                          d:DesignHeight="{StaticResource DesignHeight}"
+                          d:DataContext="{x:Static DesignMainViewModel.DesignIntance}">
+                        <Grid x:Name="PART_ViewHost" Background="{DynamicResource MainBackgourndBrush}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="112" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="104" />
+                            </Grid.RowDefinitions>
+
+                            <!-- ===== Hintergrund: Artwork des gewählten Spiels, stark abgedunkelt + Vignette ===== -->
+                            <FadeImage x:Name="PART_ImageBackground" Grid.RowSpan="3"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <!-- Hintergrund vom Konsolen-Hub: wechselt erst, wenn die Auswahl ruht (flüssiges Blättern) -->
+                            <ContentControl x:Name="ConsoleHub_Backdrop" Grid.RowSpan="3" Focusable="False" IsHitTestVisible="False" />
+                            <Border Grid.RowSpan="3" Background="{DynamicResource BackdropDimBrush}" IsHitTestVisible="False" />
+                            <Border Grid.RowSpan="3" Background="{DynamicResource VignetteBrush}" IsHitTestVisible="False" />
+                            <Border Grid.RowSpan="3" Background="{DynamicResource LumenShelfShadeBrush}" IsHitTestVisible="False" />
+                            <!-- dunkler Regalboden unter den Hüllen (darauf liegt die Spiegelung) -->
+                            <Border Grid.RowSpan="3" Background="{DynamicResource ShelfFloorBrush}" IsHitTestVisible="False" />
+
+                            <!-- ===== Obere Leiste ===== -->
+                            <Grid Grid.Row="0" Margin="56,0,56,0" Style="{StaticResource LumenHideOnDetails}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 2.0: [LB] Konsole ▾   [RB] Liste ▾ (Konsolen-Hub); ohne Plugin bleiben die Reiter -->
+                                <ContentControl x:Name="ConsoleHub_TopBar" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Center" Focusable="False" />
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,6,10,6" Margin="0,0,24,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource LumenGlassPill}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Content, ElementName=ConsoleHub_TopBar}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <DockPanel>
+                                        <ContentControl DockPanel.Dock="Left" ContentTemplate="{DynamicResource ButtonPromptLB}" Height="26"
+                                                        Margin="6,0,6,0" VerticalAlignment="Center" Focusable="False" Opacity="0.85" />
+                                        <ContentControl DockPanel.Dock="Right" ContentTemplate="{DynamicResource ButtonPromptRB}" Height="26"
+                                                        Margin="6,0,6,0" VerticalAlignment="Center" Focusable="False" Opacity="0.85" />
+                                        <FilterPresetSelector x:Name="PART_FilterPresetSelector" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- 4.0 board parity: one hairline pill (6 % fill, 12 % line), clock in its own inner chip like the main menu -->
+                                <Border Grid.Column="1" CornerRadius="30" Height="60" Background="#0FFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1.5" VerticalAlignment="Center" Padding="10,0,7,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl x:Name="ConsoleHub_PadStatus" Focusable="False" VerticalAlignment="Center" />
+                                        <ContentControl x:Name="PART_ElemBatteryStatus" Focusable="False" FontSize="24"
+                                                        VerticalAlignment="Center" Margin="10,0,4,0">
+                                            <ContentControl.Style>
+                                                <Style TargetType="ContentControl">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding PowerStatus.Charge}" Value="Critical">
+                                                            <Setter Property="Content" Value="{DynamicResource BatteryStatusCritical}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding PowerStatus.Charge}" Value="Low">
+                                                            <Setter Property="Content" Value="{DynamicResource BatteryStatusLow}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding PowerStatus.Charge}" Value="Medium">
+                                                            <Setter Property="Content" Value="{DynamicResource BatteryStatusMedium}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding PowerStatus.Charge}" Value="High">
+                                                            <Setter Property="Content" Value="{DynamicResource BatteryStatusHigh}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding PowerStatus.IsCharging}" Value="True">
+                                                            <Setter Property="Content" Value="{DynamicResource BatteryStatusCharging}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ContentControl.Style>
+                                        </ContentControl>
+                                        <TextBlock x:Name="PART_TextBatteryPercentage" Style="{DynamicResource TextBlockBaseStyle}"
+                                                   FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0" />
+
+                                        <ButtonEx x:Name="PART_ButtonProgramUpdate" VerticalAlignment="Center"
+                                                  Margin="2,0,2,0" Height="44" Width="44" Style="{DynamicResource ButtonTopMenu}">
+                                            <ButtonEx.Content>
+                                                <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource GlyphLightBrush}" FontSize="19" />
+                                            </ButtonEx.Content>
+                                        </ButtonEx>
+
+                                        <ButtonEx x:Name="PART_ButtonNotifications" VerticalAlignment="Center"
+                                                  Margin="2,0,2,0" Height="44" Width="44">
+                                            <Button.Content>
+                                                <Grid>
+                                                    <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Foreground="White" FontSize="19" />
+                                                    <Ellipse Width="9" Height="9" Fill="{DynamicResource WarningBrush}"
+                                                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,9,9,0" />
+                                                </Grid>
+                                            </Button.Content>
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ButtonTopMenu}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Api Notifications.Count}" Value="0">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </ButtonEx>
+
+                                        <ContentControl x:Name="ConsoleHub_BigArtButton" Focusable="False" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        <Border Height="45" CornerRadius="22.5" Background="#1AFFFFFF" Padding="18,0,18,0" Margin="8,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="PART_TextClock" VerticalAlignment="Center"
+                                                       Style="{DynamicResource TextBlockBaseStyle}" FontSize="22" FontWeight="Bold"
+                                                       FontFamily="{DynamicResource FontTitilliumWebBold}" />
+                                        </Border>
+
+                                        <ButtonEx x:Name="PART_ButtonMainMenu" VerticalAlignment="Center"
+                                                  Style="{DynamicResource ButtonTopMenu}" Height="46" Width="46">
+                                            <Button.Content>
+                                                <Grid>
+                                                    <Ellipse Fill="{DynamicResource PillSelectedBrush}" />
+                                                    <TextBlock Text="&#xE700;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"
+                                                               Foreground="{DynamicResource PillSelectedTextBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button.Content>
+                                        </ButtonEx>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- ===== Mitte: Filter-Panels (bei Bedarf) + Regal ===== -->
+                            <DockPanel Grid.Row="1">
+                                <Filters x:Name="PART_ElemFilters" DockPanel.Dock="Left" Focusable="False" Panel.ZIndex="20" />
+                                <FiltersAdditional x:Name="PART_ElemFiltersAdditional" DockPanel.Dock="Left" Focusable="False" Panel.ZIndex="20" />
+                                <ContentControl x:Name="PART_ContentFilterItems" DockPanel.Dock="Left" Focusable="False" Panel.ZIndex="20" />
+
+                                <Grid ClipToBounds="True" Panel.ZIndex="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Fallback/Steuerung: Playnites Liste (das Plugin macht sie unsichtbar) -->
+                                    <ListBoxEx x:Name="PART_ListGameItems" Grid.Row="0" Margin="40,30,40,30"
+                                               Background="Transparent" BorderThickness="0"
+                                               KeyboardNavigation.DirectionalNavigation="Once" />
+
+                                    <!-- 3D-Regal -->
+                                    <ContentControl x:Name="ConsoleHub_Shelf" Grid.Row="0" Grid.RowSpan="2" Focusable="False" />
+
+                                    <!-- 4.0 S3R/F5 (concept v2): info block bottom left; the position counter sits bottom right (plugin shelf) -->
+                                    <Grid Grid.Row="1" Style="{StaticResource LumenHideOnDetails}">
+                                    <StackPanel HorizontalAlignment="Left" Margin="64,4,0,22" MaxWidth="1180">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedGame}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Hidden" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+
+                                        <!-- 4.0 S5e: board accent bar + uppercase eyebrow -->
+                                        <Border Width="44" Height="4" CornerRadius="2" HorizontalAlignment="Left" Margin="2,0,0,12" Background="{DynamicResource LumenAccentBarBrush}" />
+                                        <!-- letter-spaced eyebrow (Konsolen-Hub); WPF text has no tracking -->
+                                        <ContentControl x:Name="ConsoleHub_Eyebrow" HorizontalAlignment="Left" Focusable="False" Margin="2,0,0,8" />
+
+                                        <TextBlock Text="{Binding SelectedGame.DisplayName}" HorizontalAlignment="Left" TextAlignment="Left"
+                                                   TextTrimming="CharacterEllipsis" Style="{DynamicResource TextBlockBaseStyle}"
+                                                   FontFamily="{DynamicResource FontDisplay}" FontWeight="ExtraBold" FontSize="70" Foreground="#FFFFFFFF"
+                                                   LineStackingStrategy="BlockLineHeight" LineHeight="76" Margin="-2,0,0,0"
+                                                   Effect="{StaticResource TextShadow}" /><!-- board parity: 46 px @1280 = 69 px, weight 800 -->
+
+                                        <!-- 4.0 board parity (Shelf-new): status chips - Installed (green) first, then play state -->
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="2,16,0,0">
+                                            <StackPanel.Resources>
+                                                <Style x:Key="Chip" TargetType="Border">
+                                                    <Setter Property="Height" Value="42" />
+                                                    <Setter Property="CornerRadius" Value="21" />
+                                                    <Setter Property="Padding" Value="18,0,18,0" />
+                                                    <Setter Property="Margin" Value="0,0,12,0" />
+                                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                                    <Setter Property="Background" Value="#14FFFFFF" />
+                                                </Style>
+                                                <Style x:Key="ChipText" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+                                                    <Setter Property="FontSize" Value="19" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                                </Style>
+                                            </StackPanel.Resources>
+                                            <!-- Installiert / nicht installiert (laufend vom Konsolen-Hub geprüft) -->
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                        <Setter Property="Background" Value="#244ADE80" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedGame.IsInstalled}" Value="False">
+                                                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock>
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource ChipText}">
+                                                            <Setter Property="FontWeight" Value="Bold" />
+                                                            <Setter Property="Text" Value="{DynamicResource Str.Installed}" />
+                                                            <Setter Property="Foreground" Value="#FF4ADE80" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SelectedGame.IsInstalled}" Value="False">
+                                                                    <Setter Property="Text" Value="{DynamicResource Str.NotInstalled}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                            <Border Style="{StaticResource Chip}">
+                                                <TextBlock Style="{StaticResource ChipText}" Text="{Binding SelectedGame.Playtime, Converter={StaticResource PlayTimeToStringConverter}}" />
+                                            </Border>
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Chip}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedGame.LastActivity}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Style="{StaticResource ChipText}" Text="{Binding SelectedGame.LastActivity, Converter={StaticResource DateTimeToLastPlayedConverter}}" />
+                                            </Border>
+                                            <!-- Update verfügbar (Konsolen-Hub, nur sichtbar wenn es eins gibt) -->
+                                            <ContentControl x:Name="ConsoleHub_UpdateBadge" Focusable="False" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                            <ContentControl x:Name="ConsoleHub_RetroInfo" Focusable="False" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    </Grid>
+
+                                    <!-- Leerer Reiter -->
+                                    <StackPanel Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Items.Count, ElementName=PART_ListGameItems}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="64"
+                                                   Foreground="{DynamicResource TextBrushDark}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource LOCNoGamesFound}" FontSize="30" Margin="0,16,0,0"
+                                                   Style="{DynamicResource TextBlockBaseStyle}" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+                            </DockPanel>
+
+                            <!-- ===== Untere Leiste: 4.0 S3R/F5 full-width hint bar (hairline on top, key-cap pills left, status right) ===== -->
+                            <Grid Grid.Row="2" Margin="64,0,64,0" Style="{StaticResource LumenHideOnDetails}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Top" Margin="0,14,0,0" Background="{DynamicResource HairlineBrush}" />
+
+                                <!-- R7 (concept board): back hint at the right end of the shelf hint bar (decorative, not focusable) -->
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                <StackPanel x:Name="PART_ElemSearchActive" Orientation="Horizontal"
+                                            VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock FontSize="17" Style="{DynamicResource TextBlockBaseStyle}"
+                                               Foreground="{DynamicResource TextBrushDark}" VerticalAlignment="Center"
+                                               Text="{DynamicResource LOCGameListSearchResults}" />
+                                    <Border CornerRadius="{DynamicResource Radius.M}" Padding="12,2,12,3" Margin="10,0,0,0" Background="{DynamicResource GlassDarkBrush}"
+                                            BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1">
+                                        <TextBlock Style="{DynamicResource TextBlockBaseStyle}" FontSize="17"
+                                                   Text="{Binding AppSettings.Fullscreen.FilterSettings.Name}" />
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock x:Name="PART_ElemExtraFilterActive" FontSize="17" Margin="0,0,16,0"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource GlyphLightBrush}"
+                                           Style="{DynamicResource TextBlockBaseStyle}"
+                                           Text="{DynamicResource LOCGameListExtraFiltered}" />
+                                <Border Height="44" CornerRadius="22" Padding="6,0,16,0" Background="{DynamicResource GlassSubtleBrush}" IsHitTestVisible="False">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource PillSelectedBrush}" Margin="0,0,10,0">
+                                            <TextBlock Text="B" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource PillSelectedTextBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Style="{DynamicResource TextBlockBaseStyle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="{DynamicResource Str.Back}" />
+                                    </StackPanel>
+                                </Border>
+                                </StackPanel>
+
+                                <Border Grid.Column="0" VerticalAlignment="Center" Margin="0,8,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ButtonEx x:Name="PART_ButtonInstall" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCInstallGame}" />
+                                        <ButtonEx x:Name="PART_ButtonPlay" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCPlayGame}" />
+                                        <ButtonEx x:Name="PART_ButtonDetails" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCGameDetails}" />
+                                        <ButtonEx x:Name="PART_ButtonGameOptions" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCGameOptions}" />
+                                        <ButtonEx x:Name="PART_ButtonSearch" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCSearchLabel}" />
+                                        <ButtonEx x:Name="PART_ButtonFilter" Style="{DynamicResource ButtonBottomMenu}" Content="{DynamicResource LOCFilter}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel x:Name="PART_ElemProgressIndicator" Orientation="Horizontal" HorizontalAlignment="Right"
+                                            Grid.Column="1" VerticalAlignment="Center" Margin="0,8,24,0">
+                                    <TextBlock x:Name="PART_TextProgressTooltip" Margin="0,0,14,0" FontSize="17"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextBrushDark}"
+                                               Style="{DynamicResource TextBlockBaseStyle}" />
+                                    <ContentControl Style="{DynamicResource ProgressIndicator}" Focusable="False"
+                                                    Height="28" Width="28" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+
+                        <GameDetails x:Name="PART_ElemGameDetails" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                        <GameStatus x:Name="PART_ElemGameStatus" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

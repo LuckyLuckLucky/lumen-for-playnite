@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    mc:Ignorable="d">
+
+    <!-- Cover mit abgerundeten Ecken; nicht installierte Spiele gedimmt mit Hinweis -->
+    <Style x:Key="ListGameItemTemplate" TargetType="{x:Type GameListItem}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GameListItem}">
+                    <Grid>
+                        <Grid.OpacityMask>
+                            <!-- feste Maske im Cover-Seitenverhältnis, wird auf die Kachel gestreckt -->
+                            <VisualBrush Stretch="Fill">
+                                <VisualBrush.Visual>
+                                    <Border Background="Black" CornerRadius="{DynamicResource Radius.M}" Width="220" Height="300" />
+                                </VisualBrush.Visual>
+                            </VisualBrush>
+                        </Grid.OpacityMask>
+
+                        <Border Background="{DynamicResource SurfaceRaisedBrush}" />
+                        <!-- Platzhalter-Titel, falls kein Cover vorhanden -->
+                        <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" TextAlignment="Center"
+                                   VerticalAlignment="Center" Margin="14" FontSize="20"
+                                   Style="{DynamicResource TextBlockBaseStyle}" Foreground="{DynamicResource TextBrushDark}" />
+
+                        <Image x:Name="PART_ImageCover"
+                               RenderOptions.BitmapScalingMode="Fant" StretchDirection="Both"
+                               VerticalAlignment="Center" HorizontalAlignment="Center"
+                               Stretch="{Settings CoverArtStretch}" />
+
+                        <Border x:Name="BorderDarken" Background="{DynamicResource CardScrimBrush}" Visibility="Collapsed">
+                            <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="10"
+                                    Padding="10,4,10,5" Background="{DynamicResource CardRaisedBrush}">
+                                <TextBlock Text="{DynamicResource LOCGameIsUnInstalledTitle}" FontSize="15"
+                                           Style="{DynamicResource TextBlockBaseStyle}" Foreground="{DynamicResource TextBrushDark}" />
+                            </Border>
+                        </Border>
+
+                        <!-- optionaler Titel unten (Einstellung "Spieletitel anzeigen") -->
+                        <Border VerticalAlignment="Bottom" Visibility="{Settings Fullscreen.ShowGameTitles}" Padding="10,22,10,8">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="{DynamicResource Fade.Card0}" Offset="0" />
+                                    <GradientStop Color="{DynamicResource Fade.Card90}" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                       Style="{DynamicResource TextBlockBaseStyle}" FontSize="{DynamicResource FontSizeSmall}"
+                                       TextAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsInstalled}" Value="False" />
+                                <Condition Binding="{Settings Fullscreen.DarkenUninstalledGamesGrid}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" TargetName="BorderDarken" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

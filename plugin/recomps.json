@@ -1,0 +1,25 @@
+﻿{
+  "_comment": "S4: where Lumen finds recompilations. Read only - Lumen never installs, updates or downloads anything here. Paths may use %APPDATA%, %LOCALAPPDATA%, %LUMEN%, %USERPROFILE%.",
+  "sources": [
+    {
+      "type": "quiver",
+      "name": "Quiver",
+      "paths": [ "%USERPROFILE%\\Downloads\\QuiverLauncher-win-Portable" ],
+      "launcher": "QuiverLauncher.exe"
+    },
+    {
+      "type": "recomplauncher",
+      "name": "RecompLauncher",
+      "paths": [ "%APPDATA%\\com.recomplauncher.app" ],
+      "launcher": "%LOCALAPPDATA%\\RecompLauncher\\recomplauncher.exe"
+    },
+    {
+      "type": "longshot",
+      "name": "Longshot",
+      "paths": [ "%USERPROFILE%\\Downloads\\LongshotLauncher-data", "%LOCALAPPDATA%\\Longshot" ],
+      "launcher": "%LOCALAPPDATA%\\Programs\\LongshotLauncher\\LongshotLauncher.exe",
+      "title": "The Legend of Zelda: Ocarina of Time (Longshot)",
+      "original": "Nintendo 64"
+    }
+  ]
+}

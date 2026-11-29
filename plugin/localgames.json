@@ -1,0 +1,14 @@
+{
+    "_comment": "PC games outside the launchers. Roots: folders where each sub folder is one game. Paths may use %LUMEN% (your Lumen folder), %LOCALAPPDATA%, %USERPROFILE%. Your own copy lives in <Lumen folder>\\Config.",
+    "Roots": [
+        "C:\\Games",
+        "C:\\GOG Games"
+    ],
+    "ExcludedDirectories": [
+        "%LUMEN%\\Games\\Emulation"
+    ],
+    "BlockedExecutables": [],
+    "CollectInto": null,
+    "CollectFrom": null,
+    "ExtraGames": []
+}

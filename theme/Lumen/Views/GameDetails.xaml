@@ -1,0 +1,353 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    mc:Ignorable="d">
+
+    <!-- ===== Bausteine ===== -->
+    <!-- 4.0 S3R/F6 (concept v2 "Details"): stats are plain numbers (no cards), status is plain text (no badges) -->
+    <Style x:Key="LumenStatCard" TargetType="Border">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style x:Key="LumenStatLabel" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource InkDimBrush}" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style x:Key="LumenStatValue" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+        <Setter Property="FontSize" Value="23" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontDisplay}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="LumenBadge" TargetType="Border">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,18,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- one hint pill (key cap + label) - same as the shelf hint bar -->
+    <Style x:Key="LumenHintPill" TargetType="Border">
+        <Setter Property="Height" Value="44" />
+        <Setter Property="CornerRadius" Value="22" />
+        <Setter Property="Padding" Value="6,0,16,0" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="Background" Value="{DynamicResource GlassSubtleBrush}" />
+    </Style>
+
+    <!-- Primär-Aktion (Spielen/Installieren): helle Pille mit dunkler A-Taste; Fokus = weißer Ring -->
+    <Style x:Key="LumenPrimaryButton" TargetType="ButtonEx">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonEx">
+                    <Grid>
+                        <Border x:Name="Ring" CornerRadius="32" Margin="-5" BorderThickness="2.5" BorderBrush="{DynamicResource PillSelectedBrush}" Opacity="0" />
+                        <Border CornerRadius="27" Background="{DynamicResource PillSelectedBrush}" Padding="22,12,34,13">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Ellipse Width="34" Height="34" Fill="{DynamicResource PillSelectedTextBrush}" />
+                                    <TextBlock Text="A" FontFamily="{DynamicResource FontDisplay}" FontWeight="Bold" FontSize="17"
+                                               Foreground="{DynamicResource PillSelectedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock Style="{DynamicResource TextBlockBaseStyle}" FontSize="23" Foreground="{DynamicResource PillSelectedTextBrush}"
+                                           FontFamily="{DynamicResource FontTitilliumWebBold}" VerticalAlignment="Center">
+                                    <ContentPresenter />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Ring" Property="Opacity" Value="0.6" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LumenSecondaryButton" TargetType="ButtonEx">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonEx">
+                    <!-- 4.0 S3R/F6: borderless; focus = solid light pill with dark text (concept v2) -->
+                    <Grid>
+                        <Border x:Name="Bg" CornerRadius="27" Background="{DynamicResource ButtonIdleBrush}" Padding="26,12,28,13">
+                            <TextBlock x:Name="Label" Style="{DynamicResource TextBlockBaseStyle}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}">
+                                <ContentPresenter />
+                            </TextBlock>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource GlassBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource PillSelectedBrush}" />
+                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PillSelectedTextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Detailansicht: Schublade rechts (wie Boxshelf), das Regal links bleibt sichtbar ===== -->
+    <Style TargetType="{x:Type GameDetails}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GameDetails}">
+                    <Grid x:Name="PART_ViewHost" Background="Transparent"
+                          d:DesignWidth="{StaticResource DesignWidth}"
+                          d:DesignHeight="{StaticResource DesignHeight}"
+                          d:DataContext="{x:Static DesignMainViewModel.DesignSelectedGameIntance}"
+                          KeyboardNavigation.DirectionalNavigation="Contained"
+                          KeyboardNavigation.TabNavigation="Cycle"
+                          KeyboardNavigation.ControlTabNavigation="Cycle">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="790" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 4.0 S3R/F6 (concept v2): no drawer box/border - one sheet that fades out of the shelf scene -->
+                        <Border x:Name="Sheet" Grid.ColumnSpan="2" IsHitTestVisible="False" Opacity="0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="{DynamicResource Sheet.0}" Offset="0.38" />
+                                    <GradientStop Color="{DynamicResource Sheet.Mid}" Offset="0.54" />
+                                    <GradientStop Color="{DynamicResource Sheet.Solid}" Offset="0.64" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border Grid.ColumnSpan="2" Height="200" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="{DynamicResource Sheet.0}" Offset="0" />
+                                    <GradientStop Color="{DynamicResource Sheet.Solid}" Offset="0.6" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+
+                        <!-- hint bar (same as the shelf): full width, hairline on top -->
+                        <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="64,0,64,26" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+                                        <Setter Property="FontSize" Value="18" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                    </Style>
+                                </StackPanel.Resources>
+                                <Border Style="{StaticResource LumenHintPill}"><StackPanel Orientation="Horizontal">
+                                    <ContentControl ContentTemplate="{DynamicResource ButtonPromptA}" Height="32" Margin="0,0,10,0" Focusable="False" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str.Select}" /></StackPanel></Border>
+                                <Border Style="{StaticResource LumenHintPill}"><StackPanel Orientation="Horizontal">
+                                    <ContentControl ContentTemplate="{DynamicResource ButtonPromptB}" Height="32" Margin="0,0,10,0" Focusable="False" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str.BackToShelf}" /></StackPanel></Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid x:Name="Drawer" Grid.Column="1">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="DrawerShift" X="0" />
+                            </Grid.RenderTransform>
+
+                            <DockPanel Margin="40,64,72,112">
+                                <!-- Kicker: Bibliothek · Plattform · Status · Favorit -->
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,18">
+                                    <Image Source="{Binding LibraryPlugin.LibraryIcon}" Height="22" Margin="0,0,10,0"
+                                           RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                                    <ContentControl x:Name="ConsoleHub_Eyebrow" Focusable="False" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="400" />
+                                    <!-- Installiert / nicht installiert (wird vom Konsolen-Hub laufend geprüft) -->
+                                    <Border>
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource LumenBadge}" />
+                                        </Border.Style>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+                                                    <Setter Property="FontSize" Value="16" />
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                    <Setter Property="Text" Value="{DynamicResource Str.InstalledDot}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                                            <Setter Property="Text" Value="{DynamicResource Str.NotInstalledDot}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                    <Border>
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource LumenBadge}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CompletionStatus}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Style="{DynamicResource TextBlockBaseStyle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource InkDimBrush}" Text="{Binding CompletionStatus.Name}" />
+                                    </Border>
+                                    <Border>
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource LumenBadge}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Favorite}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Style="{DynamicResource TextBlockBaseStyle}" FontSize="16" FontWeight="SemiBold" Text="{DynamicResource Str.Favorite}" Foreground="{DynamicResource LoveBrush}" />
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Logo (vom Konsolen-Hub) bzw. Titel als Fallback -->
+                                <ContentControl x:Name="ConsoleHub_Logo" DockPanel.Dock="Top" Focusable="False" HorizontalAlignment="Left"
+                                                MaxHeight="150" MaxWidth="660" Margin="0,0,0,8" />
+
+                                <!-- Eckdaten: Jahr · Genres · Entwickler (Trenner nur bei vorhandenen Werten) -->
+                                <WrapPanel DockPanel.Dock="Top" Margin="2,6,0,28">
+                                    <WrapPanel.Resources>
+                                        <Style x:Key="MetaText" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBaseStyle}">
+                                            <Setter Property="FontSize" Value="18" />
+                                            <Setter Property="Foreground" Value="{DynamicResource InkDimBrush}" />
+                                        </Style>
+                                    </WrapPanel.Resources>
+                                    <TextBlock Text="{Binding ReleaseYear}" Style="{StaticResource MetaText}" />
+                                    <TextBlock Text="  ·  ">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MetaText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ReleaseYear}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Genres}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Genres.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock MaxWidth="660" TextTrimming="CharacterEllipsis" Style="{StaticResource MetaText}"
+                                               Text="{Binding Genres, Converter={StaticResource ListToStringConverter}, ConverterParameter=', '}" />
+                                    <TextBlock Text="  ·  ">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MetaText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Developers}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Developers.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock MaxWidth="660" TextTrimming="CharacterEllipsis" Style="{StaticResource MetaText}"
+                                               Text="{Binding Developers, Converter={StaticResource ListToStringConverter}, ConverterParameter=', '}" />
+                                </WrapPanel>
+
+                                <!-- Aktionen: Spielen zuerst -->
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="4,0,0,30">
+                                    <ButtonEx x:Name="PART_ButtonContext" Style="{StaticResource LumenPrimaryButton}" MinWidth="230" Margin="0,0,16,0" />
+                                    <ButtonEx x:Name="PART_ButtonOptions" Style="{StaticResource LumenSecondaryButton}"
+                                              Content="{DynamicResource LOCGameOptions}" />
+                                    <!-- 4.0 board parity: round favourite button (Konsolen-Hub) -->
+                                    <ContentControl x:Name="ConsoleHub_FavButton" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Extras (Konsolen-Hub): Trailer · Spieldauer · Erfolge · Mods · Links -->
+                                <ContentControl x:Name="ConsoleHub_Extras" DockPanel.Dock="Top" Focusable="False" />
+
+                                <!-- Kennzahlen: 4.0 S3R/F6 one row of plain numbers under a hairline (value above label) -->
+                                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="0,18,0,0" Margin="0,4,0,24"><UniformGrid Columns="4">
+                                    <Border Style="{StaticResource LumenStatCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource LumenStatValue}" Text="{Binding Playtime, Converter={StaticResource PlayTimeToStringConverter}}" />
+                                            <TextBlock Style="{StaticResource LumenStatLabel}" Text="{DynamicResource LOCTimePlayed}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource LumenStatCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource LumenStatValue}" Text="{Binding LastActivity, Converter={StaticResource DateTimeToLastPlayedConverter}}" />
+                                            <TextBlock Style="{StaticResource LumenStatLabel}" Text="{DynamicResource LOCGameLastActivityTitle}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource LumenStatCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource LumenStatValue}">
+                                                <Run Text="{Binding PlayCount, Mode=OneWay}" /><Run Text=" ×" />
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource LumenStatLabel}" Text="{DynamicResource Str.Started}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource LumenStatCard}">
+                                        <StackPanel>
+                                            <TextBlock>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource LumenStatValue}">
+                                                        <Setter Property="Text" Value="{Binding CriticScore, StringFormat={}{0} / 100}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CriticScore}" Value="{x:Null}">
+                                                                <Setter Property="Text" Value="{Binding CommunityScore, StringFormat={}{0} / 100, TargetNullValue=–}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource LumenStatLabel}" Text="{DynamicResource Str.Rating}" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid></Border>
+
+                                <!-- Beschreibung, unten weich ausgeblendet. 4.0 (P01): Verlauf als eigene Ebene statt OpacityMask
+                                     (die Maske wurde bei jedem Bild der Einschub-Animation neu berechnet) -->
+                                <Grid>
+                                    <ScrollViewerEx x:Name="PART_ScrollHtmlDescription" Focusable="False">
+                                        <HtmlTextView x:Name="PART_HtmlDescription" HtmlFontSize="18" HtmlFontFamily="Segoe UI Variable Text" Margin="0,0,16,60"
+                                                      HtmlForeground="{DynamicResource TextColor}"
+                                                      LinkForeground="{DynamicResource GlyphColor}"
+                                                      FocusVisualStyle="{x:Null}" Focusable="False" />
+                                    </ScrollViewerEx>
+                                    <Border Height="96" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                                <GradientStop Color="{DynamicResource Sheet.0}" Offset="0" />
+                                                <GradientStop Color="{DynamicResource Sheet.Solid}" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                            </DockPanel>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="DrawerShift" Storyboard.TargetProperty="X" From="120" To="0" Duration="0:0:0.35">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Sheet" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.3" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

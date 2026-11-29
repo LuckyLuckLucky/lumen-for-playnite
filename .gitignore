@@ -1,0 +1,7 @@
+plugin/bin/
+dist/
+*.zip
+.vs/
+bin/
+obj/
+*.user
