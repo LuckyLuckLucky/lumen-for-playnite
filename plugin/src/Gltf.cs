@@ -383,14 +383,16 @@ namespace ConsoleHub
             var model = new ExternalModel();
             var sceneNodes = root.scenes.Count > 0 ? root.scenes[Math.Min(root.scene, root.scenes.Count - 1)].nodes : Enumerable.Range(0, root.nodes.Count).ToList();
             var keys = string.IsNullOrEmpty(labelHint) ? new[] { "label", "sticker", "cover", "decal" } : new[] { labelHint.ToLowerInvariant() };
-            foreach (var n in sceneNodes) Walk(n, Matrix3D.Identity, model, keys);
+            foreach (var n in sceneNodes) Walk(n, Matrix3D.Identity, model, keys, 0);
             // R7: WPF has no transparency sorting - draw blended parts (glass) after everything opaque, or they hide what is behind them
             model.Parts = model.Parts.Where(p => !p.Blend).Concat(model.Parts.Where(p => p.Blend)).ToList();
             return model;
         }
 
-        private void Walk(int nodeIndex, Matrix3D parent, ExternalModel model, string[] labelKeys)
+        private void Walk(int nodeIndex, Matrix3D parent, ExternalModel model, string[] labelKeys, int depth)
         {
+            // 1.2: a corrupt file with a node loop would overflow the stack (uncatchable -> Playnite ends)
+            if (depth > 64 || nodeIndex < 0 || nodeIndex >= root.nodes.Count) return;
             var node = root.nodes[nodeIndex];
             var local = Matrix3D.Identity;
             if (node.matrix != null && node.matrix.Count == 16)
@@ -442,7 +444,7 @@ namespace ConsoleHub
                     model.Parts.Add(new ExternalModel.Part { Mesh = g, Brush = isLabel ? null : MaterialBrush(prim.material), IsLabel = isLabel, Blend = IsBlend(prim.material) });
                 }
             }
-            if (node.children != null) foreach (var c in node.children) Walk(c, world, model, labelKeys);
+            if (node.children != null) foreach (var c in node.children) Walk(c, world, model, labelKeys, depth + 1);
         }
 
         /// <summary>Stretch label UVs to 0..1 so the game cover exactly fills the label surface.</summary>

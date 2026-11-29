@@ -640,7 +640,23 @@
   "New logo": "Новый логотип",
   "A new Lumen mark and start animation.": "Новый знак Lumen и новая анимация запуска.",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumen теперь говорит на 12 языках – Настройки → Язык.",
-  "Stats → History: play time per console by week or month.": "Статистика и итоги года → История: время игры по консолям за неделю или месяц."
+  "Stats → History: play time per console by week or month.": "Статистика и итоги года → История: время игры по консолям за неделю или месяц.",
+  "Screenshot": "Снимок экрана",
+  "Random game": "Случайная игра",
+  "Apps & Discord": "Приложения и Discord",
+  "Browser": "Браузер",
+  "YouTube": "YouTube",
+  "System": "Система",
+  "Trailers": "Трейлеры",
+  "Emulation": "Эмуляция",
+  "Mod could not be switched": "Не удалось переключить мод",
+  "More stable": "Стабильнее",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "Исправлены редкие сбои и зависания: повреждённые 3D-модели, прерванные загрузки, отключённые диски.",
+  "Safer data": "Надёжнее данные",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "Резервные копии сохранений, файл ключей и проверка библиотеки больше ничего не теряют при сбоях.",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "Заставка и сенсорная клавиатура больше не вызывают рывков интерфейса.",
+  "More translated": "Больше перевода",
+  "Quick menu, lists and status texts now follow your language.": "Быстрое меню, списки и строки состояния теперь на вашем языке."
  },
  "patterns": [
   [

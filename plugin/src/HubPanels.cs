@@ -17,9 +17,9 @@ namespace ConsoleHub
         internal static Action RunPipeline = () => { };
         internal static Func<string> LastRun = () => "–";
         internal static Reporter Rep;
-        public const string Version = "1.1";
+        public const string Version = "1.2";
         /// <summary>Version for which the content of WhatsNew() is written (the smoke test checks that it matches Version).</summary>
-        public const string WhatsNewFor = "1.1";
+        public const string WhatsNewFor = "1.2";
 
         // ---------------- E1 Settings ----------------
         private static Action settingsClosed;
@@ -248,12 +248,10 @@ namespace ConsoleHub
         {
             var news = new[]
             {
-                Tuple.Create("\uE774", L.T("12 languages"), L.T("Lumen now speaks 12 languages – Settings → Language.")),
-                Tuple.Create("\uE771", L.T("Interface settings"), L.T("Start in your last world or console, 12-hour clock, reduced motion, cover size and more.")),
-                Tuple.Create("\uE945", L.T("Faster start"), L.T("The main menu appears in seconds; slow lookups now run in the background.")),
-                Tuple.Create("\uE9D2", L.T("Play history"), L.T("Stats → History: play time per console by week or month.")),
-                Tuple.Create("\uE7FC", L.T("Smoother in-game menu"), L.T("Opens without stutter over a running game.")),
-                Tuple.Create("\uE790", L.T("New logo"), L.T("A new Lumen mark and start animation.")),
+                Tuple.Create("\uE945", L.T("More stable"), L.T("Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.")),
+                Tuple.Create("\uE74E", L.T("Safer data"), L.T("Save backups, the keys file and library checks no longer lose anything when something goes wrong.")),
+                Tuple.Create("\uE7FC", L.T("Smoother"), L.T("The screensaver and the touch keyboard no longer make the interface stutter.")),
+                Tuple.Create("\uE774", L.T("More translated"), L.T("Quick menu, lists and status texts now follow your language.")),
             };
             HubOverlay.Show(L.T("New in Lumen ") + Version, news.Select(n => new OverlayItem { Icon = n.Item1, Text = n.Item2, Sub = n.Item3 }), OverlayLayout.Center, null, L.T("Ⓑ Close"), closed);
         }

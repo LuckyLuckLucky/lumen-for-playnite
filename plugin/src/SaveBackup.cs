@@ -135,8 +135,8 @@ namespace ConsoleHub
                 var e = z.CreateEntry("_herkunft.txt");
                 using (var w = new StreamWriter(e.Open(), Encoding.UTF8)) w.Write(manifest.ToString());
             }
-            if (File.Exists(zip)) File.Delete(zip);
-            File.Move(tmp, zip);
+            if (File.Exists(zip)) File.Replace(tmp, zip, null);   // 1.2: one step - no gap where neither file exists
+            else File.Move(tmp, zip);
             // clean up older versions (per game)
             var mine = Directory.GetFiles(targetDir, "*_" + Safe(game) + ".zip").OrderByDescending(f => f).ToList();
             if (skipped == 0) foreach (var old in mine.Skip(Math.Max(1, HubSettings.Current.BackupVersions))) try { File.Delete(old); } catch { }

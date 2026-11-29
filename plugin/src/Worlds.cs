@@ -376,7 +376,7 @@ namespace ConsoleHub
         public static string Breadcrumb()
         {
             var w = Current;
-            return w.Key == "emu" ? $"Emulation  ›  {Library.CurrentConsole}" : w.Name;
+            return w.Key == "emu" ? L.T("Emulation") + "  ›  " + Library.CurrentConsole : w.Name;
         }
     }
 
@@ -442,7 +442,7 @@ namespace ConsoleHub
             foreach (var m in Library.Modes.Where(m => m.Key == "all" || m.Key == cur.Key || (counts.TryGetValue(m.Key, out var n) && n > 0)))
             {
                 var mm = m;
-                var t = new TextBlock { Text = m.Short ?? L.D(m.Name), FontSize = 21, Padding = new Thickness(m.Key == cur.Key ? 24 : 21, 8, m.Key == cur.Key ? 24 : 21, 9), Foreground = m.Key == cur.Key ? Tokens.Brush(Tokens.PillText) : HubOverlay.DimBrush, FontWeight = m.Key == cur.Key ? FontWeights.Bold : FontWeights.SemiBold, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
+                var t = new TextBlock { Text = Library.DisplayShort(m), FontSize = 21, Padding = new Thickness(m.Key == cur.Key ? 24 : 21, 8, m.Key == cur.Key ? 24 : 21, 9), Foreground = m.Key == cur.Key ? Tokens.Brush(Tokens.PillText) : HubOverlay.DimBrush, FontWeight = m.Key == cur.Key ? FontWeights.Bold : FontWeights.SemiBold, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
                 // 4.0 S5e: active tab shows its game count ("All 79", concept board)
                 if (m.Key == cur.Key && counts.TryGetValue(m.Key, out var cnt)) t.Inlines.Add(new System.Windows.Documents.Run(" " + cnt) { FontWeight = FontWeights.Bold, Foreground = Tokens.Brush(Tokens.PillText), FontSize = 21 } );
                 if (m.Key != cur.Key) { t.MouseEnter += (s, e) => t.Foreground = HubOverlay.TextBrush; t.MouseLeave += (s, e) => t.Foreground = HubOverlay.DimBrush; }   // 4.0 S5g: hover highlight

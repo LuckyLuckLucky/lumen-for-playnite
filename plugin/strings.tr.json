@@ -640,7 +640,23 @@
   "New logo": "Yeni logo",
   "A new Lumen mark and start animation.": "Yeni bir Lumen simgesi ve yeni bir açılış animasyonu.",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumen artık 12 dil konuşuyor – Ayarlar → Dil.",
-  "Stats → History: play time per console by week or month.": "İstatistikler ve yıl özeti → Geçmiş: haftalık veya aylık konsol başına oyun süresi."
+  "Stats → History: play time per console by week or month.": "İstatistikler ve yıl özeti → Geçmiş: haftalık veya aylık konsol başına oyun süresi.",
+  "Screenshot": "Ekran görüntüsü",
+  "Random game": "Rastgele oyun",
+  "Apps & Discord": "Uygulamalar ve Discord",
+  "Browser": "Tarayıcı",
+  "YouTube": "YouTube",
+  "System": "Sistem",
+  "Trailers": "Fragmanlar",
+  "Emulation": "Emülasyon",
+  "Mod could not be switched": "Mod değiştirilemedi",
+  "More stable": "Daha kararlı",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "Nadir çökme ve donmalar düzeltildi – bozuk 3D modeller, yarıda kalan indirmeler, bağlantısı kesilen sürücüler.",
+  "Safer data": "Daha güvenli veriler",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "Kayıt yedekleri, anahtar dosyası ve kütüphane denetimi bir şey ters gittiğinde artık hiçbir şey kaybetmiyor.",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "Ekran koruyucu ve dokunmatik klavye artık arayüzü takıldırmıyor.",
+  "More translated": "Daha çok çeviri",
+  "Quick menu, lists and status texts now follow your language.": "Hızlı menü, listeler ve durum metinleri artık dilinizi izliyor."
  },
  "patterns": [
   [

@@ -33,7 +33,7 @@ namespace ConsoleHub
                     }
             }
             catch { }
-            foreach (var f in new[] { LumenPaths.Tool("ffmpeg.exe"), LumenPaths.Tool("ffmpeg", "ffmpeg.exe"), @"C:\Program Files\Softdeluxe\Free Download Manager\ffmpeg.exe" })
+            foreach (var f in new[] { LumenPaths.Tool("ffmpeg.exe"), LumenPaths.Tool("ffmpeg", "ffmpeg.exe"), System.IO.Path.Combine(Native.ProgramFiles64, @"Softdeluxe\Free Download Manager\ffmpeg.exe") })
                 if (File.Exists(f)) return f;
             return null;
         }
@@ -67,7 +67,18 @@ namespace ConsoleHub
                     {
                         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
                         var err = p.StandardError.ReadToEndAsync();   // R7: never block forever on a hung ffmpeg
-                        if (!p.WaitForExit(20 * 60 * 1000)) { try { p.Kill(); p.WaitForExit(5000); } catch { } try { File.Delete(tmp); } catch { } continue; }
+                        // 1.2: wait in steps so Playnite's exit (stop) kills ffmpeg instead of leaving it running for up to 20 min
+                        var until = DateTime.Now.AddMinutes(20); var cancelled = false;
+                        while (!p.WaitForExit(500)) { if (stop.IsCancellationRequested) { cancelled = true; break; } if (DateTime.Now > until) break; }
+                        if (!p.HasExited)
+                        {
+                            try { p.Kill(); p.WaitForExit(5000); } catch { }
+                            try { File.Delete(tmp); } catch { }
+                            if (cancelled) break;
+                            rep.Line("Trailer skipped (timeout): " + Path.GetFileName(Path.GetDirectoryName(f)));
+                            done.Add(key); try { File.WriteAllLines(ledger, done); } catch { }   // 1.2: do not retry a 20-min timeout on every start
+                            continue;
+                        }
                         if (p.ExitCode == 0 && File.Exists(tmp) && new FileInfo(tmp).Length > 512 * 1024 && new FileInfo(tmp).Length < fi.Length * 0.8)
                         {
                             var newLen = new FileInfo(tmp).Length;

@@ -28,13 +28,14 @@ namespace ConsoleHub
             return new HashSet<string>(File.Exists(f) ? File.ReadAllLines(f) : new string[0]);
         }
 
-        public void Run()
+        public void Run(System.Threading.CancellationToken stop = default(System.Threading.CancellationToken))
         {
             var ff = TrailerCompressor.Ffmpeg();
             if (ff == null || ff.IndexOf("Free Download Manager", StringComparison.OrdinalIgnoreCase) >= 0) { rep.Line("Image trailers: ffmpeg with libx264 missing"); return; }
             int n = 0;
             foreach (var g in api.Database.Games.Where(x => x.IsInstalled && !x.Hidden && !(x.Platforms?.Any(p => p.Name == "Apps") ?? false) && !(x.GameId ?? "").StartsWith(Apps.GameIdPrefix)).ToList())
             {
+                if (stop.IsCancellationRequested) break;   // 1.2: Playnite exit
                 var dir = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", g.Id.ToString());
                 if (File.Exists(Path.Combine(dir, "VideoTrailer.mp4")) || File.Exists(Path.Combine(dir, "VideoMicrotrailer.mp4"))) continue;
                 try { if (Make(g, ff, dir)) { n++; File.AppendAllText(listFile, g.Id + Environment.NewLine); } }
@@ -91,10 +92,12 @@ namespace ConsoleHub
                 using (var p = Process.Start(psi))
                 {
                     try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
-                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } return false; }
+                    if (!p.WaitForExit(120000)) { try { p.Kill(); p.WaitForExit(5000); } catch { } return false; }   // 1.2: let ffmpeg release the temp files
                     if (p.ExitCode != 0 || !File.Exists(outTmp) || new FileInfo(outTmp).Length < 20 * 1024) return false;
                 }
-                File.Copy(outTmp, target, true);
+                // 1.2: a real trailer may have arrived during the encode - never overwrite it
+                if (File.Exists(target) || File.Exists(Path.Combine(dir, "VideoMicrotrailer.mp4"))) return false;
+                File.Copy(outTmp, target, false);
                 rep.Line($"Image trailer created: {g.Name} ({imgs.Count} images, {new FileInfo(target).Length / 1024} KB)");
                 return true;
             }

@@ -220,8 +220,8 @@ namespace ConsoleHub
                             Step(L.T("Logos and backgrounds"), "SteamGridDB", () => sgdb.Run(none));
                             // ... then the long ones in the background
                             Step(L.T("Steam data"), "Steam data (run)", () => steamData.Run(none));
-                            Step("Trailer", "Image trailers", () => slides.Run());
-                            Step("Trailer", "Trailers (run)", () => tc.Run(none));
+                            Step(L.T("Trailers"), "Image trailers", () => slides.Run(none));
+                            Step(L.T("Trailers"), "Trailers (run)", () => tc.Run(none));
                             Step(L.T("Achievements and time to beat"), "Achievements/time to beat", () => more.Run(none));
                             Step(L.T("Checking for updates"), "Update scanner", () => updates.Run(none));
                             Step(L.T("Manuals"), L.T("Manuals"), () => manuals.Run(none));
@@ -239,7 +239,7 @@ namespace ConsoleHub
                 };
                 Pipeline = () => System.Threading.Tasks.Task.Run(pipeline);
                 HubPanels.RunPipeline = Pipeline;
-                HubPanels.LastRun = () => lastRun == DateTime.MinValue ? L.T("not yet") : lastRun.ToString("dd.MM. HH:mm");
+                HubPanels.LastRun = () => lastRun == DateTime.MinValue ? L.T("not yet") : lastRun.ToString("d MMM", L.Culture) + " " + Tokens.Clock(lastRun);
                 // immediately at startup (the boot screen waits for the quick checks)
                 if (fresh) afterSetup.Add(() => System.Threading.Tasks.Task.Run(pipeline));   // fresh install: the boot screen after the setup waits for it (BootReady)
                 else System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ => pipeline());
@@ -635,7 +635,7 @@ namespace ConsoleHub
             try
             {
                 if (PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return false;
-                if (Native.ForegroundPid() != Process.GetCurrentProcess().Id) return false;
+                if (Native.ForegroundPid() != Native.OwnPid) return false;
                 // Playnite's menus (main menu, game menu, search ...) are their own windows -> only when the main window is in front
                 if (mainHwnd == IntPtr.Zero || mainVm == null)
                     Application.Current?.Dispatcher.Invoke(() => { var w = HubOverlay.PlayniteWindow(); if (w != null) { mainVm = w.DataContext; mainHwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle; } });

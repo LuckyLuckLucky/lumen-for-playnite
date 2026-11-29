@@ -57,10 +57,11 @@ namespace ConsoleHub
                 InternalBufferSize = 64 * 1024,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite
             };
-            watcher.Created += (s, e) => Changed(e.FullPath);
-            watcher.Changed += (s, e) => Changed(e.FullPath);
-            watcher.Renamed += (s, e) => { Removed(e.OldFullPath); Changed(e.FullPath); };
-            watcher.Deleted += (s, e) => Removed(e.FullPath);
+            // 1.2: these run on pool threads - an exception there would end Playnite
+            watcher.Created += (s, e) => Guard(() => Changed(e.FullPath));
+            watcher.Changed += (s, e) => Guard(() => Changed(e.FullPath));
+            watcher.Renamed += (s, e) => Guard(() => { Removed(e.OldFullPath); Changed(e.FullPath); });
+            watcher.Deleted += (s, e) => Guard(() => Removed(e.FullPath));
             watcher.Error += (s, e) => { rep.Line("Watcher buffer overflowed -> full scan"); QueueFullScan("Watcher overflow"); };
             watcher.EnableRaisingEvents = true;
             rep.Line("Live monitoring active: " + cfg.RomRoot);
@@ -137,8 +138,12 @@ namespace ConsoleHub
             Task.Run(() => SweepMissing());
         }
 
+        private void Guard(Action a) { try { a(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Library watcher event"); } }
+
         private void Tick()
         {
+            // 1.2: the games drive was missing at start (external/NAS) -> start watching once it is back
+            try { if (watcher == null && Directory.Exists(cfg.RomRoot)) Start(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Library watcher start"); }
             if (Interlocked.Exchange(ref running, 1) == 1) { timer.Change(5000, Timeout.Infinite); return; }
             try
             {

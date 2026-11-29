@@ -469,7 +469,7 @@ namespace ConsoleHub
             if (isPc)
             {
                 sp.Children.Add(Action("\uE721", L.T("Search Nexus Mods for mods"), () => Open("https://www.nexusmods.com/search?keyword=" + name)));
-                var vortex = @"C:\Program Files\Black Tree Gaming Ltd\Vortex\Vortex.exe";
+                var vortex = System.IO.Path.Combine(Native.ProgramFiles64, @"Black Tree Gaming Ltd\Vortex\Vortex.exe");
                 if (File.Exists(vortex)) sp.Children.Add(Action("\uE90F", L.T("Launch Vortex (install mods)"), () => Start(vortex)));
                 var cf = Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\CurseForge Windows\CurseForge.exe");
                 if (File.Exists(cf) && (game.Name ?? "").IndexOf("Minecraft", StringComparison.OrdinalIgnoreCase) >= 0)

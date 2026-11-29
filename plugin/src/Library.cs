@@ -23,19 +23,22 @@ namespace ConsoleHub
 
         public static readonly List<ListMode> Modes = new List<ListMode>
         {
-            new ListMode { Key = "all", Name = L.T("All"), Icon = "", Hint = L.T("alphabetical") },
-            new ListMode { Key = "recent", Name = "Zuletzt gespielt", Short = L.T("Recent"), Icon = "", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
+            new ListMode { Key = "all", Name = "All", Icon = "", Hint = "alphabetical" },
+            new ListMode { Key = "recent", Name = "Zuletzt gespielt", Short = "Recent", Icon = "", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
             new ListMode { Key = "fav", Name = "Favoriten", Icon = "", Fav = true },
-            new ListMode { Key = "short", Name = L.T("Quick play today"), Short = L.T("Quick"), Icon = "", Tag = "Liste · Kurz", Hint = L.T("under 5 hours to beat") },
-            new ListMode { Key = "unfinished", Name = L.T("Started, never finished"), Short = L.T("Started"), Icon = "", Tag = "Liste · Angefangen", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
+            new ListMode { Key = "short", Name = "Quick play today", Short = "Quick", Icon = "", Tag = "Liste · Kurz", Hint = "under 5 hours to beat" },
+            new ListMode { Key = "unfinished", Name = "Started, never finished", Short = "Started", Icon = "", Tag = "Liste · Angefangen", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
             new ListMode { Key = "update", Name = "Update verfügbar", Short = "Updates", Icon = "", Tag = "Liste · Update" },
-            new ListMode { Key = "longago", Name = L.T("Not played in a while"), Short = L.T("Long ago"), Icon = "", Tag = "Liste · Lange nicht gespielt", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Ascending, Hint = L.T("over 3 months") },
+            new ListMode { Key = "longago", Name = "Not played in a while", Short = "Long ago", Icon = "", Tag = "Liste · Lange nicht gespielt", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Ascending, Hint = "over 3 months" },
             new ListMode { Key = "most", Name = "Meistgespielt", Icon = "", Sort = SortOrder.Playtime, Dir = SortOrderDirection.Descending },
         };
 
         internal static IPlayniteAPI Api;
         public static event Action Changed;
         public static string CurrentConsole => Choice()?.Name ?? "Alle Spiele";
+        /// <summary>1.2: names are English source keys or stored German data names - translate when shown, so a language switch applies.</summary>
+        public static string Display(ListMode m) => L.T(L.D(m.Name));
+        public static string DisplayShort(ListMode m) => m.Short != null ? L.T(m.Short) : Display(m);
         public static ListMode CurrentMode => Modes.FirstOrDefault(m => m.Key == HubSettings.Current.LastList) ?? Modes[0];
 
         private static readonly Guid RecompPresetId = Guid.Parse("5b0e3c2a-7d41-4c55-9a6e-2f7c1d9e8a10");
@@ -150,12 +153,12 @@ namespace ConsoleHub
                 var mm = m;
                 return new OverlayItem
                 {
-                    Icon = m.Icon, Text = m.Name, Sub = m.Hint, Checked = m.Key == cur.Key, Value = counts.TryGetValue(m.Key, out var n) ? n.ToString() : "",
+                    Icon = m.Icon, Text = Display(m), Sub = L.T(m.Hint), Checked = m.Key == cur.Key, Value = counts.TryGetValue(m.Key, out var n) ? n.ToString() : "",
                     Invoke = () => { HubOverlay.Close(); HubSettings.Current.LastList = mm.Key; HubSettings.Save(); Apply(); }
                 };
             }).ToList();
             HubOverlay.DropdownLeft = 380;
-            HubOverlay.Show(L.T("List"), list, OverlayLayout.Dropdown, L.T("for ") + CurrentConsole, L.T("Ⓐ Choose   Ⓑ Close"), select: list.FindIndex(i => i.Checked));
+            HubOverlay.Show(L.T("List"), list, OverlayLayout.Dropdown, L.T("for ") + L.D(CurrentConsole), L.T("Ⓐ Choose   Ⓑ Close"), select: list.FindIndex(i => i.Checked));
         }
 
         private static Dictionary<string, int> CountByMode()

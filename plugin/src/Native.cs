@@ -97,7 +97,7 @@ namespace ConsoleHub
             // ALT trick against the focus lock - 4.0 S3R/R1: only when another process is in front. A lone Alt tap puts the target
             // window into keyboard menu mode, which swallowed the next arrow/Enter/Esc keys after every Lumen screen change.
             GetWindowThreadProcessId(fg, out var fgPid);
-            if (fgPid != (uint)System.Diagnostics.Process.GetCurrentProcess().Id)
+            if (fgPid != (uint)Native.OwnPid)
             { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); }
             AttachThreadInput(me, fgThread, true);
             ShowWindow(hwnd, 9); // SW_RESTORE
@@ -191,11 +191,26 @@ namespace ConsoleHub
         [ComImport, Guid("37c994e7-432b-4834-a2f7-dce1f13b834b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface ITipInvocation { void Toggle(IntPtr hwnd); }
 
+        // 1.2: Lumen is a 32-bit process - SpecialFolder.ProgramFiles/CommonProgramFiles point to "(x86)" there
+        public static string ProgramFiles64 => Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        public static string ProgramFilesX86 => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        public static string CommonFiles64 => Environment.GetEnvironmentVariable("CommonProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
+        public static readonly int OwnPid = Process.GetCurrentProcess().Id;   // 1.2: one lookup instead of undisposed GetCurrentProcess() calls
+
+        /// <summary>1.2: runs on its own STA thread - the start wait (400 ms) and COM activation must not stall the gamepad poll loop.</summary>
         public static void ToggleTouchKeyboard()
+        {
+            var target = GetForegroundWindow();
+            var th = new Thread(() => ToggleTouchKeyboardNow(target)) { IsBackground = true, Name = "Lumen touch keyboard" };
+            th.SetApartmentState(ApartmentState.STA);
+            th.Start();
+        }
+
+        private static void ToggleTouchKeyboardNow(IntPtr target)
         {
             try
             {
-                var tabTip = @"C:\Program Files\Common Files\microsoft shared\ink\TabTip.exe";
+                var tabTip = System.IO.Path.Combine(CommonFiles64, "microsoft shared", "ink", "TabTip.exe");
                 if (!Process.GetProcessesByName("TabTip").Any() && System.IO.File.Exists(tabTip))
                 {
                     Process.Start(new ProcessStartInfo(tabTip) { UseShellExecute = true });
@@ -203,7 +218,7 @@ namespace ConsoleHub
                 }
                 var t = Type.GetTypeFromCLSID(new Guid("4ce576fa-83dc-4F88-951c-9d0782b4e376"));
                 var tip = (ITipInvocation)Activator.CreateInstance(t);
-                tip.Toggle(GetForegroundWindow());
+                tip.Toggle(target);
                 Marshal.ReleaseComObject(tip);
             }
             catch
@@ -245,12 +260,22 @@ namespace ConsoleHub
             en.GetDefaultAudioEndpoint(0, 1, out var dev);
             var iid = typeof(IAudioEndpointVolume).GUID;
             dev.Activate(ref iid, 23, IntPtr.Zero, out var o);
+            // 1.2: release the enumerator and device right away (they were left to the finalizer on every call)
+            try { Marshal.ReleaseComObject(dev); Marshal.ReleaseComObject(en); } catch { }
             return (IAudioEndpointVolume)o;
         }
 
-        public static int Get() { try { Endpoint().GetMasterVolumeLevelScalar(out var v); return (int)Math.Round(v * 100); } catch { return -1; } }
-        public static void Set(int percent) { try { var g = Guid.Empty; Endpoint().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, percent)) / 100f, ref g); } catch { } }
-        public static bool GetMute() { try { Endpoint().GetMute(out var m); return m; } catch { return false; } }
-        public static void SetMute(bool m) { try { var g = Guid.Empty; Endpoint().SetMute(m, ref g); } catch { } }
+        private static T With<T>(Func<IAudioEndpointVolume, T> f, T fallback)
+        {
+            IAudioEndpointVolume ep = null;
+            try { ep = Endpoint(); return f(ep); }
+            catch { return fallback; }
+            finally { if (ep != null) try { Marshal.ReleaseComObject(ep); } catch { } }
+        }
+
+        public static int Get() => With(ep => { ep.GetMasterVolumeLevelScalar(out var v); return (int)Math.Round(v * 100); }, -1);
+        public static void Set(int percent) => With(ep => { var g = Guid.Empty; ep.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, percent)) / 100f, ref g); return 0; }, 0);
+        public static bool GetMute() => With(ep => { ep.GetMute(out var m); return m; }, false);
+        public static void SetMute(bool m) => With(ep => { var g = Guid.Empty; ep.SetMute(m, ref g); return 0; }, 0);
     }
 }

@@ -62,6 +62,7 @@ namespace ConsoleHub
         public RomCompressor(IPlayniteAPI api, Reporter rep, FormatsConfig cfg, string romRoot, Func<bool> gameRunning)
         {
             this.api = api; this.rep = rep; this.cfg = cfg; this.romRoot = romRoot; this.gameRunning = gameRunning;
+            if (!string.IsNullOrEmpty(romRoot)) RecoverStages();
         }
 
         public void Start()
@@ -357,9 +358,46 @@ namespace ConsoleHub
             Directory.CreateDirectory(Path.GetDirectoryName(stage));
             var inner = Path.Combine(stage, id.ToLowerInvariant() + "_v" + ver);
             Directory.CreateDirectory(stage);
+            // 1.2: remember where the folder belongs - if Playnite or the PC dies during zarchive, RecoverStages() moves it back
+            var marker = stage + ".origin";
+            File.WriteAllText(marker, gameDir + "\n" + inner);
             Directory.Move(gameDir, inner);
             try { Tool("zarchive", $"\"{stage}\" \"{tmp}\""); }
-            finally { Directory.Move(inner, gameDir); try { Directory.Delete(stage); } catch { } }
+            finally
+            {
+                Directory.Move(inner, gameDir);
+                try { File.Delete(marker); } catch { }
+                try { Directory.Delete(stage); } catch { }
+            }
+        }
+
+        /// <summary>1.2: put back Wii U game folders left in Temp by an interrupted conversion (marker file "wua_*.origin").</summary>
+        private void RecoverStages()
+        {
+            try
+            {
+                var temp = Path.Combine(Path.GetPathRoot(romRoot), "Emulation", "Temp");
+                if (!Directory.Exists(temp)) return;
+                foreach (var marker in Directory.GetFiles(temp, "wua_*.origin"))
+                {
+                    try
+                    {
+                        var lines = File.ReadAllLines(marker);
+                        if (lines.Length < 2) continue;
+                        string gameDir = lines[0].Trim(), inner = lines[1].Trim();
+                        if (Directory.Exists(inner) && !Directory.Exists(gameDir))
+                        {
+                            Directory.Move(inner, gameDir);
+                            rep.Line($"Formats: interrupted Wii U conversion - folder restored: {gameDir}");
+                        }
+                        else if (Directory.Exists(inner)) { rep.Line($"Formats: Wii U stage left alone (target exists): {inner}"); continue; }
+                        File.Delete(marker);
+                        try { Directory.Delete(Path.Combine(temp, Path.GetFileNameWithoutExtension(marker))); } catch { }
+                    }
+                    catch (Exception e) { rep.Line($"Formats: Wii U stage restore failed ({marker}): {e.Message}"); }
+                }
+            }
+            catch { }
         }
 
         // ---------------- Originals, paths ----------------

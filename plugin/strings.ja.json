@@ -377,7 +377,7 @@
   "Recompiled console games from Quiver, RecompLauncher and Longshot get their own world.": "Quiver、RecompLauncher、Longshotのリコンパイルされたゲーム機ゲームが専用のワールドになりました。",
   "Press ▼ in the main menu to select “Continue” – Ⓐ starts your last game.": "メインメニューで ▼ を押して「続ける」を選択 – Ⓐ で最後のゲームを起動します。",
   "Lumen speaks English now; German is in Settings → Language.": "Lumenが英語に対応しました；ドイツ語は設定 → 言語にあります。",
-  "Smoother": "よりスムーズに",
+  "Smoother": "より滑らかに",
   "Menus, shelves and achievements open without hitches; the main menu comes back instantly.": "メニュー、棚、実績がカクつかずに開き、メインメニューには即座に戻ります。",
   "Safer library": "より安全なライブラリ",
   "Lumen never removes games on its own – merging duplicates is offered as a question.": "Lumenが勝手にゲームを削除することはありません – 重複の統合は質問として提案されます。",
@@ -640,7 +640,23 @@
   "New logo": "新しいロゴ",
   "A new Lumen mark and start animation.": "新しいLumenマークと起動アニメーション。",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumenが12言語に対応しました – 設定 → 言語.",
-  "Stats → History: play time per console by week or month.": "統計と年間まとめ → 履歴: ゲーム機ごとのプレイ時間を週・月単位で表示。"
+  "Stats → History: play time per console by week or month.": "統計と年間まとめ → 履歴: ゲーム機ごとのプレイ時間を週・月単位で表示。",
+  "Screenshot": "スクリーンショット",
+  "Random game": "ランダムなゲーム",
+  "Apps & Discord": "アプリとDiscord",
+  "Browser": "ブラウザー",
+  "YouTube": "YouTube",
+  "System": "システム",
+  "Trailers": "トレーラー",
+  "Emulation": "エミュレーション",
+  "Mod could not be switched": "Modを切り替えられませんでした",
+  "More stable": "安定性を向上",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "まれなクラッシュやフリーズを修正：壊れた3Dモデル、中断したダウンロード、切断されたドライブ。",
+  "Safer data": "データをより安全に",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "セーブのバックアップ、キーファイル、ライブラリのチェックで問題が起きても何も失われません。",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "スクリーンセーバーとタッチキーボードで画面がカクつかなくなりました。",
+  "More translated": "翻訳を拡充",
+  "Quick menu, lists and status texts now follow your language.": "クイックメニュー、リスト、ステータス表示が選択した言語で表示されます。"
  },
  "patterns": [
   [

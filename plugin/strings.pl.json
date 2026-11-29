@@ -640,7 +640,23 @@
   "New logo": "Nowe logo",
   "A new Lumen mark and start animation.": "Nowy znak Lumen i nowa animacja startowa.",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumen mówi teraz w 12 językach – Ustawienia → Język.",
-  "Stats → History: play time per console by week or month.": "Statystyki i podsumowanie roku → Historia: czas gry na konsolę, tygodniowo lub miesięcznie."
+  "Stats → History: play time per console by week or month.": "Statystyki i podsumowanie roku → Historia: czas gry na konsolę, tygodniowo lub miesięcznie.",
+  "Screenshot": "Zrzut ekranu",
+  "Random game": "Losowa gra",
+  "Apps & Discord": "Aplikacje i Discord",
+  "Browser": "Przeglądarka",
+  "YouTube": "YouTube",
+  "System": "System",
+  "Trailers": "Zwiastuny",
+  "Emulation": "Emulacja",
+  "Mod could not be switched": "Nie udało się przełączyć moda",
+  "More stable": "Stabilniej",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "Naprawia rzadkie awarie i zawieszenia – uszkodzone modele 3D, przerwane pobieranie, odłączone dyski.",
+  "Safer data": "Bezpieczniejsze dane",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "Kopie zapisów, plik kluczy i sprawdzanie biblioteki nie tracą już niczego, gdy coś pójdzie nie tak.",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "Wygaszacz ekranu i klawiatura dotykowa nie powodują już przycięć interfejsu.",
+  "More translated": "Więcej tłumaczeń",
+  "Quick menu, lists and status texts now follow your language.": "Szybkie menu, listy i teksty stanu są teraz w twoim języku."
  },
  "patterns": [
   [

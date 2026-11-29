@@ -108,7 +108,7 @@ namespace ConsoleHub
                 if (Directory.Exists(m.Path)) Directory.Move(m.Path, target); else File.Move(m.Path, target);
                 m.Path = target; m.Enabled = !m.Enabled;
             }
-            catch { }
+            catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Mod toggle: " + m.Path); Toast.Info(L.T("Mod could not be switched"), e.Message, ""); }   // 1.2: was silent
             return m.Enabled;
         }
     }

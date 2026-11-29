@@ -68,19 +68,19 @@ namespace ConsoleHub
                          Description = L.T("Prime Video in fullscreen – the controller moves the pointer."),
                          C1 = Color.FromRgb(0x00, 0xA8, 0xE1), C2 = Color.FromRgb(0x0F, 0x17, 0x2A) },
             // ---- installed programs ----
-            new AppDef { Id = "steambp", Name = "Steam Big Picture", Exe = @"C:\Program Files (x86)\Steam\steam.exe", ExeArgs = "steam://open/bigpicture", Detached = true,
+            new AppDef { Id = "steambp", Name = "Steam Big Picture", Exe = System.IO.Path.Combine(Native.ProgramFilesX86, @"Steam\steam.exe"), ExeArgs = "steam://open/bigpicture", Detached = true,
                          Icon = "\uE7FC", Mode = PadMode.None, Description = L.T("Steam in controller mode (Big Picture) – store, friends, Steam games."),
                          C1 = Color.FromRgb(0x1B, 0x28, 0x38), C2 = Color.FromRgb(0x2A, 0x47, 0x5E) },
-            new AppDef { Id = "epic", Name = "Epic Games", Exe = @"C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe", Detached = true,
+            new AppDef { Id = "epic", Name = "Epic Games", Exe = System.IO.Path.Combine(Native.ProgramFiles64, @"Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe"), Detached = true,
                          Icon = "\uE7FC", Mode = PadMode.Mouse, Description = L.T("Epic Games Launcher – the controller moves the pointer."),
                          C1 = Color.FromRgb(0x31, 0x31, 0x31), C2 = Color.FromRgb(0x12, 0x12, 0x12) },
-            new AppDef { Id = "ea", Name = "EA app", Exe = @"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EALauncher.exe", Detached = true,
+            new AppDef { Id = "ea", Name = "EA app", Exe = System.IO.Path.Combine(Native.ProgramFiles64, @"Electronic Arts\EA Desktop\EA Desktop\EALauncher.exe"), Detached = true,
                          Icon = "\uE7FC", Mode = PadMode.Mouse, Description = L.T("EA app – the controller moves the pointer."),
                          C1 = Color.FromRgb(0xFF, 0x47, 0x47), C2 = Color.FromRgb(0x7A, 0x12, 0x2E) },
             new AppDef { Id = "curseforge", Name = "CurseForge", Exe = @"%LOCALAPPDATA%\Programs\CurseForge Windows\CurseForge.exe", Detached = true,
                          Icon = "\uE74C", Mode = PadMode.Mouse, Description = L.T("Mods for Minecraft, WoW and more – the controller moves the pointer."),
                          C1 = Color.FromRgb(0xF1, 0x64, 0x36), C2 = Color.FromRgb(0x7A, 0x2A, 0x10) },
-            new AppDef { Id = "vortex", Name = "Vortex (Mods)", Exe = @"C:\Program Files\Black Tree Gaming Ltd\Vortex\Vortex.exe", Detached = true,
+            new AppDef { Id = "vortex", Name = "Vortex (Mods)", Exe = System.IO.Path.Combine(Native.ProgramFiles64, @"Black Tree Gaming Ltd\Vortex\Vortex.exe"), Detached = true,
                          Icon = "\uE74C", Mode = PadMode.Mouse, Description = L.T("Nexus Mods manager – install and manage mods. The controller moves the pointer."),
                          C1 = Color.FromRgb(0xDA, 0x8E, 0x35), C2 = Color.FromRgb(0x5E, 0x34, 0x10) },
         };
@@ -97,7 +97,7 @@ namespace ConsoleHub
         {
             get
             {
-                foreach (var p in new[] { @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", @"C:\Program Files\Microsoft\Edge\Application\msedge.exe" })
+                foreach (var p in new[] { System.IO.Path.Combine(Native.ProgramFilesX86, @"Microsoft\Edge\Application\msedge.exe"), System.IO.Path.Combine(Native.ProgramFiles64, @"Microsoft\Edge\Application\msedge.exe") })
                     if (File.Exists(p)) return p;
                 return "msedge.exe";
             }

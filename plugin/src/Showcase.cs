@@ -311,13 +311,19 @@ namespace ConsoleHub
             root.Children.Add(sp);
             Active = true;
             HubOverlay.ShowContent(root, OverlayLayout.Full, _ => { HubOverlay.Close(); return true; }, Stop, null, 1.2, 0.6);
-            // random console music from the music folders
-            try
+            // random console music from the music folders (1.2: folder scan off the UI thread)
+            var musicFor = root;
+            System.Threading.Tasks.Task.Run(() =>
             {
-                var dirs = Directory.GetDirectories(MusicPlayer.Root).Where(d => Directory.GetFiles(d).Any(x => new[] { ".mp3", ".m4a", ".aac", ".wma", ".wav", ".flac" }.Contains(Path.GetExtension(x).ToLowerInvariant()))).ToList();
-                if (dirs.Count > 0) MusicPlayer.Current?.PlayChannel(Path.GetFileName(dirs[rnd.Next(dirs.Count)]));
-            }
-            catch { }
+                try
+                {
+                    var dirs = Directory.GetDirectories(MusicPlayer.Root).Where(d => Directory.GetFiles(d).Any(x => new[] { ".mp3", ".m4a", ".aac", ".wma", ".wav", ".flac" }.Contains(Path.GetExtension(x).ToLowerInvariant()))).ToList();
+                    if (dirs.Count == 0) return;
+                    string pick; lock (rnd) pick = Path.GetFileName(dirs[rnd.Next(dirs.Count)]);
+                    musicFor.Dispatcher.BeginInvoke(new Action(() => { if (Active && root == musicFor) MusicPlayer.Current?.PlayChannel(pick); }));
+                }
+                catch { }
+            });
             next = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
             next.Tick += (s, e) => Next();
             StartWatch();
@@ -374,9 +380,20 @@ namespace ConsoleHub
         {
             if (!Active) return;
             next.Stop();
-            var g = pool[rnd.Next(pool.Count)];
-            var lg = GameMedia.Logo(g);
-            logo.Source = GameMedia.Bitmap(lg, 600); logo.Visibility = logo.Source != null ? Visibility.Visible : Visibility.Collapsed;
+            Playnite.SDK.Models.Game g; lock (rnd) g = pool[rnd.Next(pool.Count)];
+            // 1.2: decode logo + 1920 px background off the UI thread (frozen bitmaps, like BigArt), then show
+            var lg = GameMedia.Logo(g); var bgFile = GameMedia.Background(g) ?? GameMedia.Full(g.CoverImage); var shown = root;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                ImageSource lgBmp = null, img = null;
+                try { lgBmp = GameMedia.Bitmap(lg, 600); img = GameMedia.Bitmap(bgFile, 1920); } catch { }
+                shown?.Dispatcher.BeginInvoke(new Action(() => { if (Active && root == shown) Show(g, lgBmp, img); }));
+            });
+        }
+
+        private static void Show(Playnite.SDK.Models.Game g, ImageSource lgBmp, ImageSource img)
+        {
+            logo.Source = lgBmp; logo.Visibility = logo.Source != null ? Visibility.Visible : Visibility.Collapsed;
             name.Content = logo.Source == null ? Wordmark.Element(g.Name, 48) : null; name.Visibility = logo.Source == null ? Visibility.Visible : Visibility.Collapsed;
             var trailer = GameMedia.Trailer(g);
             if (trailer != null && rnd.NextDouble() < 0.6)
@@ -388,7 +405,6 @@ namespace ConsoleHub
             }
             video.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromSeconds(1)));
             try { video.Stop(); } catch { }
-            var img = GameMedia.Bitmap(GameMedia.Background(g) ?? GameMedia.Full(g.CoverImage), 1920);
             var top = b.Opacity < 0.5 ? b : a; var bottom = top == a ? b : a;
             top.Source = img;
             var st = new ScaleTransform(1, 1); top.RenderTransform = st;
@@ -472,7 +488,7 @@ namespace ConsoleHub
             tick.Tick += (s, e) =>
             {
                 if (done) { tick.Stop(); return; }
-                if ((DateTime.Now - started).TotalSeconds < 4 && Native.GetForegroundWindow() != HubOverlay.Handle && Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id) HubOverlay.BringToFront();
+                if ((DateTime.Now - started).TotalSeconds < 4 && Native.GetForegroundWindow() != HubOverlay.Handle && Native.ForegroundPid() == Native.OwnPid) HubOverlay.BringToFront();
                 var st = status?.Invoke();
                 if (!string.IsNullOrEmpty(st) && line.Text != st) line.Text = st;
                 var age = (DateTime.Now - started).TotalSeconds;
@@ -532,7 +548,7 @@ namespace ConsoleHub
                 if (done) { tick.Stop(); return; }
                 // Playnite's main window only appears after startup and would otherwise cover it
                 // Playnite's main window covers it at startup -> start screen back to the front (only within Playnite)
-                if ((DateTime.Now - started).TotalSeconds < 4 && Native.GetForegroundWindow() != HubOverlay.Handle && Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id) HubOverlay.BringToFront();
+                if ((DateTime.Now - started).TotalSeconds < 4 && Native.GetForegroundWindow() != HubOverlay.Handle && Native.ForegroundPid() == Native.OwnPid) HubOverlay.BringToFront();
                 var st = status?.Invoke();
                 if (!string.IsNullOrEmpty(st) && line.Text != st) line.Text = st;
                 var age = (DateTime.Now - started).TotalSeconds;

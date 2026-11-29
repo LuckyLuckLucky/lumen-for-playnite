@@ -35,6 +35,7 @@ namespace ConsoleHub
     /// <summary>Quick menu: side panel on the right, operable by controller (hold View+Menu), mouse or keyboard.</summary>
     internal class QuickMenu
     {
+        public const string WindowTitle = "Konsolen-Hub Quick-Menü";   // 1.2: matched by HubOverlay/Diagnostics/smoke - keep the value
         private static CultureInfo De => HubOverlay.De;   // 4.0 S5c
         private readonly IQuickMenuHost host;
         private readonly SystemStats stats = new SystemStats();
@@ -78,7 +79,7 @@ namespace ConsoleHub
             win = new Window
             {
                 WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = false,
-                ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, Title = "Konsolen-Hub Quick-Menü",
+                ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, Title = WindowTitle,
                 Width = SheetWidth, Height = SystemParameters.PrimaryScreenHeight, Left = SystemParameters.PrimaryScreenWidth - SheetWidth, Top = 0
             };
             var root = new Border
@@ -126,7 +127,7 @@ namespace ConsoleHub
             saveRow = AddRow(list, "\uE74E", L.T("Back up save now"), () => { host.BackupNow(); Close(true); });
             closeGameRow = AddRow(list, "", L.T("Quit game"), () => { host.CloseRunningGame(); Close(false); }, confirm: true);
             backRow = AddRow(list, "", L.T("Back to Playnite"), () => { host.BackToPlaynite(); Close(false); });
-            AddRow(list, "\uE722", "Screenshot", () => { Close(true); host.Screenshot(); });
+            AddRow(list, "\uE722", L.T("Screenshot"), () => { Close(true); host.Screenshot(); });
 
             // system values
             var statGrid = new UniformGrid { Columns = 5, Margin = new Thickness(0, 6, 0, 14) };
@@ -135,26 +136,27 @@ namespace ConsoleHub
             list.Children.Add(statGrid);
 
             list.Children.Add(Section(L.T("Sound & picture")));
-            volumeRow = AddSlider(list, "", L.T("Volume"), d => { volume = Clamp(volume + d); AudioVolume.Set(volume); if (volume > 0 && AudioVolume.GetMute()) AudioVolume.SetMute(false); Refresh(); });
+            volumeRow = AddSlider(list, "", L.T("Volume"), d => { if (volume < 0) volume = AudioVolume.Get(); if (volume < 0) return; volume = Clamp(volume + d);   // 1.2: unknown volume (-1) must not jump to 4 %
+                AudioVolume.Set(volume); if (volume > 0 && AudioVolume.GetMute()) AudioVolume.SetMute(false); Refresh(); });
             muteRow = AddRow(list, "", L.T("Mute"), () => { AudioVolume.SetMute(!AudioVolume.GetMute()); Refresh(); });
             brightnessRow = AddSlider(list, "", L.T("Brightness"), d => { brightness = Clamp(brightness + d); ApplyBrightness(); Refresh(); });
 
             list.Children.Add(Section("Lumen"));
-            randomRow = AddRow(list, "", "Random game", () => { Close(false); host.OpenHub("random"); });   // S5: selects only, never starts
+            randomRow = AddRow(list, "", L.T("Random game"), () => { Close(false); host.OpenHub("random"); });   // S5: selects only, never starts
             AddRow(list, "\uE735", L.T("Achievements"), () => { Close(false); host.OpenHub("ach"); });
             AddRow(list, "\uE9D2", L.T("Stats & year in review"), () => { Close(false); host.OpenHub("stats"); });
             AddRow(list, "\uE77B", L.T("Switch profile"), () => { Close(false); host.OpenHub("profile"); });
             AddRow(list, "\uE713", L.T("Settings"), () => { Close(false); host.OpenHub("settings"); });
             AddRow(list, "\uE9D9", L.T("Status"), () => { Close(false); host.OpenHub("status"); });
 
-            list.Children.Add(Section("Apps & Discord"));
-            AddRow(list, "", "Browser", () => { Close(false); host.OpenApp("browser"); });
-            AddRow(list, "", "YouTube", () => { Close(false); host.OpenApp("youtube"); });
+            list.Children.Add(Section(L.T("Apps & Discord")));
+            AddRow(list, "", L.T("Browser"), () => { Close(false); host.OpenApp("browser"); });
+            AddRow(list, "", L.T("YouTube"), () => { Close(false); host.OpenApp("youtube"); });
             AddRow(list, "", L.T("Open Discord"), () => { Close(false); host.OpenApp("discord"); });
             AddRow(list, "", L.T("Discord: mic on/off"), () => host.DiscordToggleMute());
             AddRow(list, "", L.T("Discord: sound on/off"), () => host.DiscordToggleDeafen());
 
-            list.Children.Add(Section("System"));
+            list.Children.Add(Section(L.T("System")));
             AddRow(list, "", L.T("Sleep"), () => { Close(false); host.Sleep(); }, confirm: true);
             AddRow(list, "", L.T("Restart"), () => host.Restart(), confirm: true);
             AddRow(list, "", L.T("Shut down"), () => host.Shutdown(), confirm: true);

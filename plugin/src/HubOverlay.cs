@@ -43,6 +43,7 @@ namespace ConsoleHub
     /// </summary>
     internal static class HubOverlay
     {
+        public const string WindowTitle = "Konsolen-Hub";   // 1.2: matched by Diagnostics/scripts - keep the value
         internal static CultureInfo De => L.Culture;   // 4.0 S5c / N8: dates/months follow the UI language
         // 4.0 (S2): palette from Tokens (= theme Constants.xaml; theme values win: accent, dim text, success, hairline)
         internal static readonly Brush PanelBrush = Tokens.Gradient(Tokens.PanelTop, Tokens.PanelBottom, 90);
@@ -91,6 +92,7 @@ namespace ConsoleHub
 
         /// <summary>Exit Playnite properly (via the main window, so Playnite saves and cleans up).</summary>
         private static bool exiting;
+        private static bool closingHooked;   // 1.2: Playnite's window outlives our overlay windows - subscribe once; a cancelled close resets "exiting"
         internal static bool Exiting => exiting;
 
         // 3.2 (R2): Playnite handles the same controller button (game menu, search, game start) - while a hub overlay is open, Playnite's main window is disabled
@@ -134,7 +136,7 @@ namespace ConsoleHub
             });
         }
 
-        private static bool OwnForeground() => GameRunning() || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
+        private static bool OwnForeground() => GameRunning() || Native.ForegroundPid() == Native.OwnPid;
 
         /// <summary>Set by the plugin: redirect controller input to the overlay (true) or release it (false).</summary>
         public static Action<bool> CapturePad = _ => { };
@@ -200,7 +202,7 @@ namespace ConsoleHub
         {
             var app = Application.Current; if (app == null) return null;
             foreach (Window w in app.Windows)
-                if (w != win && w.Title != "Konsolen-Hub" && w.Title != "Konsolen-Hub Quick-Menü" && w.GetType().Assembly != typeof(HubOverlay).Assembly && w.IsVisible && w.ActualWidth >= SystemParameters.PrimaryScreenWidth * 0.8)
+                if (w != win && w.Title != WindowTitle && w.Title != QuickMenu.WindowTitle && w.GetType().Assembly != typeof(HubOverlay).Assembly && w.IsVisible && w.ActualWidth >= SystemParameters.PrimaryScreenWidth * 0.8)
                     return w;
             return app.MainWindow != win ? app.MainWindow : null;
         }
@@ -522,7 +524,7 @@ namespace ConsoleHub
                 ownerSet = false; win = new Window
                 {
                     WindowStyle = WindowStyle.None, AllowsTransparency = !opaque, Topmost = false, ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize,
-                    Title = "Konsolen-Hub", Left = 0, Top = 0
+                    Title = WindowTitle, Left = 0, Top = 0
                 };
                 win.PreviewKeyDown += OnKey;
                 // 4.0 S3R/R1: no keyboard menu mode (Alt tap from Native.ForceForeground) - it swallowed the next keys
@@ -588,13 +590,13 @@ namespace ConsoleHub
                         {
                             var hw = new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
                             var hp = new System.Windows.Interop.WindowInteropHelper(pw).Handle;
-                            if (hp != IntPtr.Zero) { SetWindowLong(hw, -8, hp.ToInt32()); ownerSet = true; pw.Closing += (o, x) => exiting = true; }
+                            if (hp != IntPtr.Zero) { SetWindowLong(hw, -8, hp.ToInt32()); ownerSet = true; if (!closingHooked) { closingHooked = true; pw.Closing += (o, x) => { exiting = true; pw.Dispatcher.BeginInvoke(new Action(() => { if (x.Cancel) exiting = false; }), System.Windows.Threading.DispatcherPriority.Background); }; } }
                         }
                     }
                     catch { }
                 }
                 // never steal focus from other programs: only activate when Playnite (or a game) is in front
-                var mayActivate = game || ownBeforeRecreate || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
+                var mayActivate = game || ownBeforeRecreate || Native.ForegroundPid() == Native.OwnPid;
                 win.ShowActivated = mayActivate;
                 win.Show();
                 if (mayActivate) { Native.ForceForeground(new System.Windows.Interop.WindowInteropHelper(win).Handle); win.Activate(); }

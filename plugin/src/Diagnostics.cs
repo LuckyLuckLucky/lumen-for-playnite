@@ -146,7 +146,7 @@ namespace ConsoleHub
                         var pw = HubOverlay.PlayniteWindow(); var closed = new List<string>();
                         foreach (var w in Application.Current.Windows.Cast<Window>().ToArray())
                         {
-                            if (!w.IsVisible || w == pw || (w.Title ?? "").StartsWith("Konsolen-Hub")) continue;
+                            if (!w.IsVisible || w == pw || (w.Title ?? "").StartsWith(HubOverlay.WindowTitle)) continue;
                             if (w.GetType().Name == "ProgressWindow") continue;   // 4.0: never cancel Playnite's progress (import/metadata)
                             closed.Add(w.GetType().Name);
                             try { w.Close(); } catch { }
@@ -282,7 +282,7 @@ namespace ConsoleHub
             foreach (var w in Application.Current.Windows.Cast<Window>().ToArray())
             {
                 long h = 0; try { h = new System.Windows.Interop.WindowInteropHelper(w).Handle.ToInt64(); } catch { }
-                var kind = h != 0 && h == hubHandle ? "hub" : w.Title == "Konsolen-Hub Quick-Menü" ? "quickmenu" : w == main ? "playnite-main" : "playnite-other";
+                var kind = h != 0 && h == hubHandle ? "hub" : w.Title == QuickMenu.WindowTitle ? "quickmenu" : w == main ? "playnite-main" : "playnite-other";
                 if (kind == "playnite-other" && w.IsVisible) otherPlaynite.Add(w.GetType().Name);
                 wins.Add(new Dictionary<string, object>
                 {

@@ -640,7 +640,23 @@
   "New logo": "新标志",
   "A new Lumen mark and start animation.": "全新的 Lumen 标志和开机动画。",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumen 现支持 12 种语言 – 设置 → 语言.",
-  "Stats → History: play time per console by week or month.": "统计与年度回顾 → 历史: 按周或按月查看各主机的游戏时间。"
+  "Stats → History: play time per console by week or month.": "统计与年度回顾 → 历史: 按周或按月查看各主机的游戏时间。",
+  "Screenshot": "截图",
+  "Random game": "随机游戏",
+  "Apps & Discord": "应用和 Discord",
+  "Browser": "浏览器",
+  "YouTube": "YouTube",
+  "System": "系统",
+  "Trailers": "预告片",
+  "Emulation": "模拟器",
+  "Mod could not be switched": "无法切换模组",
+  "More stable": "更稳定",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "修复少见的崩溃和卡死：损坏的 3D 模型、中断的下载、断开的驱动器。",
+  "Safer data": "数据更安全",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "存档备份、密钥文件和游戏库检查在出错时不再丢失任何内容。",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "屏幕保护和触摸键盘不再让界面卡顿。",
+  "More translated": "更多翻译",
+  "Quick menu, lists and status texts now follow your language.": "快捷菜单、列表和状态文字现在会跟随你的语言。"
  },
  "patterns": [
   [

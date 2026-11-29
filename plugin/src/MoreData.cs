@@ -22,6 +22,9 @@ namespace ConsoleHub
     /// </summary>
     internal class MoreData
     {
+        // 1.2: API keys travel in URLs - never let an error text echo them into the log
+        private static string Redact(string msg) => msg == null ? null : System.Text.RegularExpressions.Regex.Replace(msg, @"(?i)\b(key|y|client_secret|client_id|token|api_key)=[^&\s""]+", "$1=***");
+
         public class AchItem { public string Name, Desc, Icon; public bool Unlocked; public DateTime When; public double Percent = 100; }
         public class AchSet { public string Source; public DateTime Updated; public List<AchItem> Items = new List<AchItem>(); }
         public class Ttb { public long Hastily, Normally, Completely; public string Source; }
@@ -58,7 +61,7 @@ namespace ConsoleHub
                     else if (raGames != null && RaAch(g, raGames)) a++;
                     if (igdbToken != null && (ReadTtb(g.Id) == null) && IgdbTtb(g, igdbToken)) t++;
                 }
-                catch (Exception e) { rep.Line($"Achievements/time to beat {g.Name}: {e.Message}"); }
+                catch (Exception e) { rep.Line($"Achievements/time to beat {g.Name}: {Redact(e.Message)}"); }
             }
             rep.Line($"Achievements updated: {a} games, time to beat added: {t} games");
         }
@@ -121,7 +124,7 @@ namespace ConsoleHub
                 foreach (var x in (r?["Results"] as IEnumerable)?.OfType<Dictionary<string, object>>() ?? Enumerable.Empty<Dictionary<string, object>>())
                     res[Norm(x["Title"] as string)] = x;
             }
-            catch (Exception e) { rep.Line("RetroAchievements unreachable: " + e.Message); }
+            catch (Exception e) { rep.Line("RetroAchievements unreachable: " + Redact(e.Message)); }
             return res;
         }
 
@@ -165,7 +168,7 @@ namespace ConsoleHub
                     return J(r)?["access_token"] as string;
                 }
             }
-            catch (Exception e) { rep.Line("IGDB login failed: " + e.Message); return null; }
+            catch (Exception e) { rep.Line("IGDB login failed: " + Redact(e.Message)); return null; }
         }
 
         private string Igdb(string token, string endpoint, string body)

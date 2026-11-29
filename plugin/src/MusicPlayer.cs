@@ -27,6 +27,7 @@ namespace ConsoleHub
 
         private class Channel
         {
+            public int Fails;
             public string Key; public MediaPlayer P; public List<string> Files = new List<string>(); public int Index; public bool Playing; public double Vol;
         }
 
@@ -53,7 +54,7 @@ namespace ConsoleHub
                     // own hub windows (main menu, overlays) do not count as "leaving Playnite"
                     window.Deactivated += (s, e) => window.Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        if (Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id) return;
+                        if (Native.ForegroundPid() == Native.OwnPid) return;
                         m.windowPaused = true; m.Kick();
                     }), DispatcherPriority.Background);
                 }
@@ -117,7 +118,9 @@ namespace ConsoleHub
                 c = new Channel { Key = key, P = new MediaPlayer { Volume = 0 } };
                 var cc = c;
                 c.P.MediaEnded += (s, e) => NextTrack(cc);
-                c.P.MediaFailed += (s, e) => { if (cc.Files.Count > 1) NextTrack(cc); };
+                // 1.2: stop after one failed round - all files broken/unsupported would loop forever
+                c.P.MediaFailed += (s, e) => { if (cc.Files.Count > 1 && ++cc.Fails < cc.Files.Count) NextTrack(cc); };
+                c.P.MediaOpened += (s, e) => cc.Fails = 0;
                 channels[key] = c;
             }
             // refresh the track list (new files), keep the running track

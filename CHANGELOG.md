@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.1.0 – in the repository (release pending)
+## 1.2.0 – in the repository (release pending)
+- More stable: fixes for rare crashes and hangs (broken 3D models, cut emulator downloads, offline game drives, long trailer encodes at exit).
+- Safer data: save backups never prune older versions after an incomplete backup, the keys file is kept when unreadable, library checks no longer mark a whole drive as "not installed".
+- Smoother: screensaver and touch keyboard no longer stutter the interface.
+- More translated: quick menu, list names and status texts follow the selected language.
+
+## 1.1.0
 - 12 UI languages: English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 (Settings → Language). Translations are plain json files in `plugin/` – corrections welcome.
 - Settings → Interface: start in the main menu, your last world or your last console; 12/24-hour clock; reduced motion; hide consoles without games; cover size S/M/L. Screensaver style: artwork, clock or black.
 - Stats → History: play time per console for the last 8 weeks or 6 months.

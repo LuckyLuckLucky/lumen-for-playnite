@@ -264,6 +264,9 @@ namespace ConsoleHub
         [DllImport("ntdll.dll")] private static extern int NtResumeProcess(IntPtr h);
         private static readonly List<Process> paused = new List<Process>();
         public static bool Active { get { lock (paused) return paused.Count > 0; } }
+        // 1.2: every Resume bumps this; a Pause that started earlier (slow WMI tree query) is dropped instead of freezing a game
+        // after it was resumed from elsewhere (game stopped, Playnite exit, watchdog)
+        private static int epoch;
 
         /// <summary>4.0: all descendants (whole process tree), not just direct child processes.</summary>
         private static List<int> Tree(int root)
@@ -288,16 +291,18 @@ namespace ConsoleHub
         /// <summary>Freeze a process and its whole process tree: no input, no further running, no sound.</summary>
         public static void Pause(int pid)
         {
-            if (Active || pid <= 0 || pid == Process.GetCurrentProcess().Id) return;
+            if (Active || pid <= 0 || pid == Native.OwnPid) return;
+            int started; lock (paused) started = epoch;
             try
             {
                 try { using (var t = Process.GetProcessById(pid)) if (t.HasExited) { ConsoleHubPlugin.Log.Info($"Pause game: process {pid} has already exited"); return; } }
                 catch (ArgumentException) { ConsoleHubPlugin.Log.Info($"Pause game: process {pid} is no longer running"); return; }
                 var ids = Tree(pid);
-                var self = Process.GetCurrentProcess().Id;
+                var self = Native.OwnPid;
                 var done = new List<int>();
                 lock (paused)
                 {
+                    if (epoch != started) { ConsoleHubPlugin.Log.Info("Pause game: dropped (resumed meanwhile)"); return; }
                     foreach (var id in ids.Where(x => x != self))
                     {
                         Process p = null;
@@ -316,6 +321,7 @@ namespace ConsoleHub
         {
             lock (paused)
             {
+                epoch++;
                 foreach (var p in paused)
                 {
                     try { NtResumeProcess(p.Handle); } catch (Exception e) { ConsoleHubPlugin.Log.Info("Resume game: PID skipped (" + e.Message + ")"); }
@@ -435,7 +441,7 @@ namespace ConsoleHub
                             { "timestamps", new Dictionary<string, object> { { "start", DateTimeOffset.UtcNow.ToUnixTimeSeconds() } } },
                         };
                         if (cover != null) activity["assets"] = new Dictionary<string, object> { { "large_image", cover }, { "large_text", g.Name } };
-                        Send(1, new Dictionary<string, object> { { "cmd", "SET_ACTIVITY" }, { "nonce", Guid.NewGuid().ToString() }, { "args", new Dictionary<string, object> { { "pid", Process.GetCurrentProcess().Id }, { "activity", activity } } } });
+                        Send(1, new Dictionary<string, object> { { "cmd", "SET_ACTIVITY" }, { "nonce", Guid.NewGuid().ToString() }, { "args", new Dictionary<string, object> { { "pid", Native.OwnPid }, { "activity", activity } } } });
                     }
                     catch { Close(); }
                 }
@@ -448,7 +454,7 @@ namespace ConsoleHub
             {
                 lock (sync)
                 {
-                    try { if (pipe != null && pipe.IsConnected) Send(1, new Dictionary<string, object> { { "cmd", "SET_ACTIVITY" }, { "nonce", Guid.NewGuid().ToString() }, { "args", new Dictionary<string, object> { { "pid", Process.GetCurrentProcess().Id } } } }); } catch { }
+                    try { if (pipe != null && pipe.IsConnected) Send(1, new Dictionary<string, object> { { "cmd", "SET_ACTIVITY" }, { "nonce", Guid.NewGuid().ToString() }, { "args", new Dictionary<string, object> { { "pid", Native.OwnPid } } } }); } catch { }
                     Close();
                 }
             });

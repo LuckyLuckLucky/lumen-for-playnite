@@ -500,6 +500,14 @@ namespace ConsoleHub
                     break;
                 }
             }
+            // 1.2: many games missing at once = drive offline / Steam unreadable -> do not hide them all
+            var lost = changed.Count(x => !x.IsInstalled);
+            if (lost > 10 && lost * 2 > changed.Count + db.Games.Count(x => x.IsInstalled))
+            {
+                rep.Line($"Local games: {lost} games would become 'not installed' at once - drive offline? Install state left unchanged");
+                foreach (var g in changed.Where(x => !x.IsInstalled)) g.IsInstalled = true;
+                changed.RemoveAll(x => x.IsInstalled);
+            }
             if (changed.Count > 0) using (db.BufferedUpdate()) foreach (var g in changed) db.Games.Update(g);
         }
 
@@ -526,6 +534,7 @@ namespace ConsoleHub
                 string dir = null;
                 if (g.PluginId == SteamPlugin)
                 {
+                    if (!steam.Complete) continue;
                     if (steam.Installed.TryGetValue(g.GameId ?? "", out dir)) exists = true; else exists = false;
                 }
                 else if (g.PluginId == Guid.Empty || IsSimpleLibrary(g.PluginId))
@@ -571,6 +580,7 @@ namespace ConsoleHub
         {
             public Dictionary<string, string> Installed = new Dictionary<string, string>();
             public HashSet<uint> Shortcuts = new HashSet<uint>();
+            public bool Complete;   // 1.2: false = registry/library unreadable or a library drive offline -> Sweep leaves Steam games alone
 
             public static SteamInfo Load()
             {
@@ -583,19 +593,21 @@ namespace ConsoleHub
                     var libs = new List<string> { steam };
                     var lf = Path.Combine(steam, @"steamapps\libraryfolders.vdf");
                     if (File.Exists(lf)) libs.AddRange(Regex.Matches(File.ReadAllText(lf), "\"path\"\\s+\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value.Replace(@"\\", @"\")));
+                    var complete = true;
                     foreach (var lib in libs.Distinct(StringComparer.OrdinalIgnoreCase))
                     {
                         var sa = Path.Combine(lib, "steamapps");
-                        if (!Directory.Exists(sa)) continue;
+                        if (!Directory.Exists(sa)) { complete = false; continue; }
                         foreach (var f in Directory.GetFiles(sa, "appmanifest_*.acf"))
                         {
                             var t = File.ReadAllText(f);
                             var id = Regex.Match(t, "\"appid\"\\s+\"(\\d+)\"").Groups[1].Value;
                             var inst = Regex.Match(t, "\"installdir\"\\s+\"([^\"]+)\"").Groups[1].Value;
                             var dir = Path.Combine(sa, "common", inst);
-                            if (id.Length > 0 && Directory.Exists(dir)) si.Installed[id] = dir;
+                            if (id.Length > 0 && inst.Length > 0 && Directory.Exists(dir)) si.Installed[id] = dir;
                         }
                     }
+                    si.Complete = complete;
                     var ud = Path.Combine(steam, "userdata");
                     if (Directory.Exists(ud))
                         foreach (var vdf in Directory.GetFiles(ud, "shortcuts.vdf", SearchOption.AllDirectories))

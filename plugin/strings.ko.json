@@ -640,7 +640,23 @@
   "New logo": "새 로고",
   "A new Lumen mark and start animation.": "새로운 Lumen 마크와 시작 애니메이션.",
   "Lumen now speaks 12 languages – Settings → Language.": "Lumen이 이제 12개 언어를 지원합니다 – 설정 → 언어.",
-  "Stats → History: play time per console by week or month.": "통계 및 올해의 기록 → 기록: 콘솔별 플레이 시간을 주 또는 월 단위로 확인."
+  "Stats → History: play time per console by week or month.": "통계 및 올해의 기록 → 기록: 콘솔별 플레이 시간을 주 또는 월 단위로 확인.",
+  "Screenshot": "스크린샷",
+  "Random game": "무작위 게임",
+  "Apps & Discord": "앱 및 Discord",
+  "Browser": "브라우저",
+  "YouTube": "YouTube",
+  "System": "시스템",
+  "Trailers": "트레일러",
+  "Emulation": "에뮬레이션",
+  "Mod could not be switched": "모드를 전환할 수 없습니다",
+  "More stable": "더 안정적",
+  "Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.": "드물게 발생하던 충돌과 멈춤 수정 – 손상된 3D 모델, 끊긴 다운로드, 분리된 드라이브.",
+  "Safer data": "더 안전한 데이터",
+  "Save backups, the keys file and library checks no longer lose anything when something goes wrong.": "세이브 백업, 키 파일, 라이브러리 검사가 문제가 생겨도 더 이상 아무것도 잃지 않습니다.",
+  "The screensaver and the touch keyboard no longer make the interface stutter.": "화면 보호기와 터치 키보드가 더 이상 화면을 끊기게 하지 않습니다.",
+  "More translated": "더 많은 번역",
+  "Quick menu, lists and status texts now follow your language.": "빠른 메뉴, 목록, 상태 텍스트가 이제 선택한 언어를 따릅니다."
  },
  "patterns": [
   [
