@@ -72,7 +72,8 @@ namespace ConsoleHub
             var s = S;
             if (string.IsNullOrWhiteSpace(s.LumenFolder))
             {
-                var legacy = File.Exists(Path.Combine(LegacyBase, "Konten.json")) || Directory.Exists(Path.Combine(LegacyBase, "Modelle")) || Directory.Exists(Path.Combine(LegacyBase, "Musik"));
+                // only an existing install (settings file already there) migrates; a fresh install (another Windows user too) starts clean
+                var legacy = s.SetupDone && File.Exists(Path.Combine(LegacyBase, "Konten.json")) || s.SetupDone && (Directory.Exists(Path.Combine(LegacyBase, "Modelle")) || Directory.Exists(Path.Combine(LegacyBase, "Musik")));
                 s.LumenFolder = legacy ? LegacyBase : DefaultBase;
                 s.LegacyFolderNames = legacy;
                 HubSettings.Save();

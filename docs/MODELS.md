@@ -6,6 +6,7 @@ The first-boot setup has the same lists: Ⓐ opens the page and creates the fold
 
 - Download the **glTF / .glb** format (sites may ask for a free account).
 - **CC-BY**: keep the author's name. **NC**: non-commercial / private use only. Lumen does not ship any of these models.
+- All models are hosted on [Sketchfab](https://sketchfab.com) and belong to their authors; they are not part of Lumen. Lumen is not affiliated with Nintendo, Sony, Microsoft or Sega.
 
 ## Consoles (console selection)
 
@@ -43,13 +44,13 @@ The first-boot setup has the same lists: Ⓐ opens the page and creates the fold
 | famicom | [Famicom cartridge](https://sketchfab.com/3d-models/21220c700107410fbe543127dc49b286) | omkommersind | CC-BY | `Models\famicom\modell.glb` |
 | snes | [Super Nintendo Cartridge](https://sketchfab.com/3d-models/b2076d8a65d648ff99bf51ca9d5fca2a) | SomeKevin | CC-BY | `Models\snes\modell.glb` |
 | n64 | [n64 cartridge](https://sketchfab.com/3d-models/850607d366e9482dbb30f0bd0450f4fe) | milkmanfromhell | CC-BY | `Models\n64\modell.glb` |
-| gb | [Pokemon Cartridge (Gameboy)](https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f) | **already downloaded** | CC-BY | `Models\gb\modell.glb` |
-| gbc | [Pokemon Cartridge (Gameboy)](https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f) | **already downloaded** | CC-BY | `Models\gbc\modell.glb` |
+| gb | [Pokemon Cartridge (Gameboy)](https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f) | thegraphicsgeek | CC-BY | `Models\gb\modell.glb` |
+| gbc | [Pokemon Cartridge (Gameboy)](https://sketchfab.com/3d-models/7d79300f91a441d0ba520fdbd268aa5f) | thegraphicsgeek | CC-BY | `Models\gbc\modell.glb` |
 | gba | [Super Mario World 2 GBA Cartridge](https://sketchfab.com/3d-models/4f1dca827eb844a5ba027091ef6d041a) | Ben.Manchester | CC-BY | `Models\gba\modell.glb` |
 | ds | [Nintendo DS Cartridge](https://sketchfab.com/3d-models/364e487e31fd4135b6c6941a0ffaba82) | Pcwer | CC-BY | `Models\ds\modell.glb` |
 | 3ds | [Nintendo DS Cartridge](https://sketchfab.com/3d-models/364e487e31fd4135b6c6941a0ffaba82) | Pcwer | CC-BY | `Models\3ds\modell.glb` |
 | switch | [Nintendo Switch game Cartridge v2](https://sketchfab.com/3d-models/2e681c294545411d98eb61a98f2dba3e) | maxns1980 | CC-BY | `Models\switch\modell.glb` |
-| md | [Couple of Mega Drive / Genesis Cartridges](https://sketchfab.com/3d-models/c17dd351aa2743048430bf9a2b8af1dc) | **already downloaded** | CC-BY | `Models\md\modell.glb` |
+| md | [Couple of Mega Drive / Genesis Cartridges](https://sketchfab.com/3d-models/c17dd351aa2743048430bf9a2b8af1dc) | Nerd_Sp | CC-BY | `Models\md\modell.glb` |
 | ps2 | [DVD/PS2/Wii case](https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa) | MacDrawz | CC-BY | `Models\ps2\modell.glb` |
 | gc | [DVD/PS2/Wii case](https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa) | MacDrawz | CC-BY | `Models\gc\modell.glb` |
 | wii | [DVD/PS2/Wii case](https://sketchfab.com/3d-models/60c2e703f9764cd6885811452802b3aa) | MacDrawz | CC-BY | `Models\wii\modell.glb` |
