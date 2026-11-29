@@ -33,7 +33,7 @@ namespace ConsoleHub
                     }
             }
             catch { }
-            foreach (var f in new[] { LumenPaths.Tool("ffmpeg.exe"), @"C:\Program Files\Softdeluxe\Free Download Manager\ffmpeg.exe" })
+            foreach (var f in new[] { LumenPaths.Tool("ffmpeg.exe"), LumenPaths.Tool("ffmpeg", "ffmpeg.exe"), @"C:\Program Files\Softdeluxe\Free Download Manager\ffmpeg.exe" })
                 if (File.Exists(f)) return f;
             return null;
         }

@@ -111,6 +111,7 @@ namespace ConsoleHub
             K("ScreenScraper", acc.HasScreenScraper && !string.IsNullOrWhiteSpace(acc.ScreenScraperDevId), L.T("Game manuals (account + developer access)"));
             K("Discord", acc.HasDiscord, L.T("Discord status"));
             items.Add(OverlayItem.H(L.T("More")));
+            items.Add(new OverlayItem { Icon = "\uE896", Text = L.T("Emulators"), Sub = L.T("Download, update or set up emulators"), Invoke = () => { EmuSetup.Page(() => ReopenSettings(L.T("Emulators")), (emu, back) => { DownloadCatalog.Fill(); Setup.GetEmulator(emu, Setup.Catalog.FirstOrDefault(c => string.Equals(c.Name, emu.Name, StringComparison.OrdinalIgnoreCase)), back); }); } });
             items.Add(new OverlayItem { Icon = "\uE9D9", Text = L.T("Hub status"), Invoke = () => Status(BackToSettings(L.T("Hub status"))) });
             items.Add(new OverlayItem { Icon = "\uE789", Text = L.T("What's new in ") + Version, Invoke = () => WhatsNew(BackToSettings(L.T("What's new in ") + Version)) });
             items.Add(new OverlayItem { Icon = "\uE946", Text = L.T("About Lumen"), Invoke = () => About(BackToSettings(L.T("About Lumen"))) });

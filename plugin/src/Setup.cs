@@ -11,8 +11,8 @@ namespace ConsoleHub
     /// P2 (public release): first-boot setup. Shown once on a fresh install (HubSettings.SetupDone = false), again from
     /// Settings → Dev → "Run setup again". Pad-first, one HubOverlay page per step; every step can be skipped, everything
     /// stays changeable in Settings. Ⓐ = select / next, ◀ ▶ = change, Ⓑ = one step back (nothing on the first step).
-    /// Lumen never downloads or installs anything by itself: emulators get their official page or a winget command,
-    /// each one only after the user confirmed it.
+    /// Lumen never downloads or installs anything by itself: emulators come from their official source (EmuSetup, P2b),
+    /// their official page or a winget command – each one only after the user confirmed it.
     /// </summary>
     internal static class Setup
     {
@@ -64,6 +64,7 @@ namespace ConsoleHub
             var a = Active;
             step = Math.Max(0, Math.Min(i, a.Count - 1));
             HubPanels.Rep?.Line("Setup step: " + a[step].Key);
+            if (a[step].Key != "emulators") EmuSetup.LastRow = null;
             a[step].Show();
         }
         private static void Next() { HubSound.Play("select", 0.4); Go(step + 1); }
@@ -84,7 +85,7 @@ namespace ConsoleHub
         }
 
         /// <summary>Shows one setup page: the step's own rows, then "Next" (focused) and "Skip setup".</summary>
-        private static void PageOf(string title, string text, List<OverlayItem> rows, string nextText = null)
+        private static void PageOf(string title, string text, List<OverlayItem> rows, string nextText = null, OverlayItem focus = null)
         {
             var a = Active;
             var items = new List<OverlayItem>(rows);
@@ -101,7 +102,7 @@ namespace ConsoleHub
                                 if (!HubOverlay.LastCloseByBack) { IsOpen = false; HubPanels.Rep?.Line("Setup left (closed from outside)"); RunAfterFirstSetup(); return; }   // asks again next start; this session still works   // e.g. quick menu → main menu
                                 Go(me == 0 ? 0 : me - 1);
                             },
-                            select: items.IndexOf(rows.Count == 0 || me == 0 ? next : rows.FirstOrDefault(r => !r.Header) ?? next),
+                            select: items.IndexOf(focus ?? (rows.Count == 0 || me == 0 ? next : rows.FirstOrDefault(r => !r.Header) ?? next)),
                             eyebrow: L.T($"Setup · step {me + 1} of {a.Count}"));
         }
 
@@ -279,37 +280,16 @@ namespace ConsoleHub
         // ---------------- 8 · Emulators ----------------
         private static void Emulators()
         {
-            var s = HubSettings.Current;
-            EmulationConfig cfg = null;
-            try { cfg = Serialization.FromJson<EmulationConfig>(LumenPaths.ReadConfig("emulation.json")); } catch (Exception e) { HubPanels.Rep?.Line("Setup: emulation.json unreadable: " + e.Message); }
-            var rows = new List<OverlayItem>
-            {
-                Choice("\uE896", L.T("Get missing emulators via"), new[] { "links", "winget" }, () => s.InstallMethod == "winget" ? "winget" : "links", v => s.InstallMethod = v,
-                       v => v == "winget" ? L.T("winget (Windows package manager)") : L.T("official download pages"),
-                       L.T("Lumen asks before each one and never installs anything by itself")),
-            };
-            if (string.IsNullOrEmpty(s.InstallMethod)) { s.InstallMethod = "links"; HubSettings.Save(); }
-            foreach (var e in cfg?.Emulators ?? new List<EmuCfg>())
-            {
-                var emu = e; var dir = emu.InstallDir ?? "";
-                var found = Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.exe", SearchOption.TopDirectoryOnly).Any();
-                var dl = Catalog.FirstOrDefault(c => string.Equals(c.Name, emu.Name, StringComparison.OrdinalIgnoreCase));
-                rows.Add(new OverlayItem
-                {
-                    Icon = found ? "\uE73E" : "\uE896", Text = emu.Name, Value = found ? L.T("found") : L.T("missing"),
-                    ValueBrush = found ? HubOverlay.GoodBrush : HubOverlay.DimBrush,
-                    Sub = found ? dir + L.T("  ·  Ⓐ opens the folder") : L.T("Ⓐ get it · then put it into ") + dir,
-                    Invoke = () => { if (found) OpenFolder(dir); else GetEmulator(emu, dl); }
-                });
-            }
-            PageOf(L.T("Emulators"), L.T("Lumen looks for each emulator in its own folder below Emulators. BIOS files and games are never included – you add your own."), rows);
+            var me = step;
+            var rows = EmuSetup.Rows(() => Go(me), (emu, back) => GetEmulator(emu, Catalog.FirstOrDefault(c => string.Equals(c.Name, emu.Name, StringComparison.OrdinalIgnoreCase)), back));
+            PageOf(L.T("Emulators"), L.T("Lumen can download each emulator from its official source and set it up for the controller – it asks before every download. BIOS files, firmware and games are never included – you add your own."), rows,
+                   focus: rows.FirstOrDefault(r => EmuSetup.LastRow != null && r.Text == EmuSetup.LastRow));
         }
 
-        private static void GetEmulator(EmuCfg emu, Download dl)
+        internal static void GetEmulator(EmuCfg emu, Download dl, Action back)
         {
             var s = HubSettings.Current;
             if (dl == null) { HubSound.Play("error", 0.4); return; }
-            var me = step;
             if (s.InstallMethod == "winget" && !string.IsNullOrEmpty(dl.Winget))
                 HubOverlay.Ask(L.T($"Install {emu.Name}?"),
                     L.T($"Opens a window that runs: winget install --id {dl.Winget}. winget shows the license and asks you to accept it there. Afterwards move the program into ") + emu.InstallDir + L.T(" if it landed elsewhere."),
@@ -321,15 +301,15 @@ namespace ConsoleHub
                             HubPanels.Rep?.Line($"Setup: winget started for {emu.Name} ({dl.Winget})");
                         }
                         catch (Exception e) { HubPanels.Rep?.Line("Setup: winget failed: " + e.Message); Toast.Info(L.T("winget not available"), L.T("Use the official download page instead"), "\uE783"); }
-                        Go(me);
-                    }, L.T("Cancel"), () => Go(me));
+                        back();
+                    }, L.T("Cancel"), () => back());
             else
                 HubOverlay.Ask(L.T($"Get {emu.Name}?"), L.T("Opens the official download page in your browser: ") + dl.Page, L.T("Open page"), () =>
                 {
                     try { Process.Start(new ProcessStartInfo(dl.Page) { UseShellExecute = true }); HubPanels.Rep?.Line($"Setup: download page opened for {emu.Name}"); }
                     catch (Exception e) { HubPanels.Rep?.Line("Setup: page failed: " + e.Message); }
-                    Go(me);
-                }, L.T("Cancel"), () => Go(me));
+                    back();
+                }, L.T("Cancel"), () => back());
         }
 
         // ---------------- 9 · Keys ----------------
@@ -389,8 +369,8 @@ namespace ConsoleHub
             var lud = File.Exists(SaveBackup.Ludusavi); var ludDir = Path.GetDirectoryName(SaveBackup.Ludusavi);
             rows.Add(new OverlayItem { Icon = lud ? "\uE73E" : "\uE896", Text = L.T("PC games"), Value = lud ? L.T("Ludusavi found") : L.T("needs Ludusavi"),
                                        ValueBrush = lud ? HubOverlay.GoodBrush : HubOverlay.DimBrush,
-                                       Sub = lud ? ludDir : L.T("Ⓐ get it · then put ludusavi.exe into ") + ludDir,
-                                       Invoke = () => { if (lud) OpenFolder(ludDir); else GetEmulator(new EmuCfg { Name = "Ludusavi", InstallDir = ludDir }, Catalog.FirstOrDefault(c => c.Name == "Ludusavi")); } });
+                                       Sub = lud ? ludDir : L.T("Ⓐ get it · it goes into ") + ludDir,
+                                       Invoke = () => { if (lud) OpenFolder(ludDir); else { var me = step; EmuSetup.OfferTool("Ludusavi", () => Go(me), () => GetEmulator(new EmuCfg { Name = "Ludusavi", InstallDir = ludDir }, Catalog.FirstOrDefault(c => c.Name == "Ludusavi"), () => Go(me))); } } });
             PageOf(L.T("Save backups"), L.T("Emulator saves are found automatically; PC game saves via Ludusavi (free tool, not included)."), rows);
         }
 

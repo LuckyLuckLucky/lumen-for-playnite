@@ -10,7 +10,7 @@ recompiled – on console shelves with 3D game cases and cartridges.
 - **Boot screen and 3D main menu** with four worlds: **PC · Emulation · Recompilation · Apps** (hide the ones you don't need).
 - **3D console selection** and **shelves** with a game case or cartridge per console; drop in free 3D models for even nicer consoles and cases ([docs/MODELS.md](docs/MODELS.md)).
 - **First-boot setup**: folder, controller, sound, worlds, launchers, apps, emulators, optional keys, save backups, 3D models – every step skippable, everything changeable later.
-- **Emulation without fiddling**: emulators, profiles and scanners for 47 systems are set up in Playnite; new game files show up on their own ([docs/EMULATORS.md](docs/EMULATORS.md)).
+- **Emulation without fiddling**: on request Lumen downloads emulators from their official sources and sets them up for the controller; emulators, profiles and scanners for 47 systems are set up in Playnite; new game files show up on their own ([docs/EMULATORS.md](docs/EMULATORS.md)).
 - **Recompilation world** for native PC ports of console games managed by Quiver, RecompLauncher or Longshot (read only).
 - **Apps world**: web apps fullscreen in Edge (YouTube TV interface, Twitch, Discord, …) and PC launchers, all usable with the pad.
 - **Quick menu** – hold *View + Menu* anywhere, even in a game: volume, brightness, performance, close game, back to Lumen.

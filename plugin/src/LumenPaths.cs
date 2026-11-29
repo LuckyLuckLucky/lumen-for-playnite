@@ -36,6 +36,7 @@ namespace ConsoleHub
         public static string Music => Sub("Music", "Music", "Musik");
         public static string Tools => Sub("Tools", "Tools", "Tools");
         public static string Config => Sub("Config", "Config", "Config");
+        public static string Bios => Sub("Bios", "BIOS", "BIOS");   // P2b: the user's own BIOS / firmware files (never shipped or downloaded)
         public static string Saves => string.IsNullOrWhiteSpace(S.BackupPath) ? Sub("Saves", "Saves", "Saves") : Expand(S.BackupPath);
 
         /// <summary>Own keys file: accounts.json; an old Konten.json next to it is still read.</summary>

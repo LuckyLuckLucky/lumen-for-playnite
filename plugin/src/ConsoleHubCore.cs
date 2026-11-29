@@ -132,6 +132,7 @@ namespace ConsoleHub
                 Maintenance = new LibraryMaintenance(PlayniteApi, Config, Report);
                 Watcher = new LibraryWatcher(PlayniteApi, Config, Maintenance, Report, () => runningGames > 0);
                 Watcher.Start();
+                EmuInstaller.Installed -= OnEmulatorInstalled; EmuInstaller.Installed += OnEmulatorInstalled;   // P2b: new emulator → its games appear
                 // platzsparende Formate (CHD, RVZ, CSO, WUA, ZIP) – Regeln in formats.json
                 var fmtPath = LumenPaths.ConfigFile("formats.json");
                 if (File.Exists(fmtPath))
@@ -462,6 +463,8 @@ namespace ConsoleHub
             System.Threading.Tasks.Task.Run(() => Local?.Run());
             Tabs?.Sync();
         }
+
+        private void OnEmulatorInstalled(string name) => Watcher?.QueueFullScan("Emulator installed: " + name);
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {

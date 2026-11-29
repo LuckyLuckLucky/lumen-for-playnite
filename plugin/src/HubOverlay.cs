@@ -510,9 +510,10 @@ namespace ConsoleHub
             openPointer = CursorHider.Pos(); pointerLive = false;
             // 3.2 (Perf): Vollbild-Ansichten (3D-Buehnen) in einem undurchsichtigen Fenster - ein durchsichtiges ("layered") Fenster wird von Windows
             // in Software zusammengesetzt und halbiert die Bildrate. Der Modus laesst sich nach dem Anzeigen nicht aendern -> Fenster neu erzeugen.
-            var recreated = false;
+            var recreated = false; var ownBeforeRecreate = false;
             if (win != null && win.AllowsTransparency == opaque)
             {
+                ownBeforeRecreate = wasVisible && OwnForeground();   // P2b: closing the old window hands the foreground to nobody - decide before
                 var old = win; recreating = true; win = null; dim = null; ownerSet = false;
                 try { old.Close(); } catch { } finally { recreating = false; }
                 recreated = true; wasOpen = false;
@@ -594,7 +595,7 @@ namespace ConsoleHub
                     catch { }
                 }
                 // nie anderen Programmen den Fokus stehlen: nur aktivieren, wenn Playnite (oder ein Spiel) gerade vorne ist
-                var mayActivate = game || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
+                var mayActivate = game || ownBeforeRecreate || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
                 win.ShowActivated = mayActivate;
                 win.Show();
                 if (mayActivate) { Native.ForceForeground(new System.Windows.Interop.WindowInteropHelper(win).Handle); win.Activate(); }

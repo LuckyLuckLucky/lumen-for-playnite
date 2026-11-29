@@ -3,24 +3,28 @@
 Lumen ships **no emulators, BIOS files or games**. Put each emulator into its own folder below `<Lumen folder>\Emulators\`
 (default `C:\Lumen\Emulators\`), your own game files into `<Lumen folder>\Games\Emulation\<folder>\` – Lumen sets up
 Playnite's emulators, profiles and scanners from `emulation.json` and imports new files automatically.
-In the first-boot setup, Ⓐ on a missing emulator opens its official page or runs `winget` – you confirm each one.
+In the first-boot setup (and Settings → More → Emulators) Lumen can **download a missing emulator from its official source**,
+check it (SHA256 when the project publishes one), unpack it portable into its folder and set it up for the controller
+(fullscreen, Xbox-style pad, BIOS folder, game folders) – only after you confirmed that one download. Your old settings files are
+backed up first (`*.lumen-backup`, "Undo Lumen's settings"). Emulators marked *page only* open their official page instead;
+you can also choose "official download pages" or `winget` for all.
 
-| Emulator | Folder | Main file | Official download | winget id |
-|---|---|---|---|---|
-| RetroArch | `<Lumen>\Emulators\RetroArch` | `retroarch.exe` | https://www.retroarch.com/?page=platforms | `Libretro.RetroArch` |
-| Dolphin | `<Lumen>\Emulators\Dolphin` | `Dolphin.exe` | https://dolphin-emu.org/download/ | – |
-| Cemu | `<Lumen>\Emulators\Cemu` | `Cemu.exe` | https://github.com/cemu-project/Cemu/releases | `Cemu.Cemu` |
-| Azahar | `<Lumen>\Emulators\Azahar` | `azahar.exe` | https://azahar-emu.org/ | `AzaharEmu.Azahar` |
-| Ryujinx | `<Lumen>\Emulators\Ryujinx` | `Ryujinx.exe` | https://ryujinx.app | – |
-| DuckStation | `<Lumen>\Emulators\DuckStation` | `duckstation-qt-x64-ReleaseLTCG.exe` | https://www.duckstation.org | `Stenzek.DuckStation` |
-| PCSX2 | `<Lumen>\Emulators\PCSX2` | `pcsx2-qt.exe` | https://pcsx2.net/downloads | `PCSX2Team.PCSX2` |
-| RPCS3 | `<Lumen>\Emulators\RPCS3` | `rpcs3.exe` | https://rpcs3.net/download | – |
-| shadPS4 | `<Lumen>\Emulators\shadPS4` | `shadPS4.exe` | https://github.com/shadps4-emu/shadPS4/releases | – |
-| PPSSPP | `<Lumen>\Emulators\PPSSPP` | `PPSSPPWindows64.exe` | https://www.ppsspp.org/download | `PPSSPPTeam.PPSSPP` |
-| Vita3K | `<Lumen>\Emulators\Vita3K` | `Vita3K.exe` | https://vita3k.org | – |
-| xemu | `<Lumen>\Emulators\xemu` | `xemu.exe` | https://xemu.app | `xemu-project.xemu` |
-| Xenia Canary | `<Lumen>\Emulators\XeniaCanary` | `xenia_canary.exe` | https://github.com/xenia-canary/xenia-canary-releases/releases | – |
-| Flycast | `<Lumen>\Emulators\Flycast` | `flycast.exe` | https://github.com/flyinghead/flycast/releases | – |
+| Emulator | Folder | Main file | Setup | Licence | Official download | winget id |
+|---|---|---|---|---|---|---|
+| RetroArch | `<Lumen>\Emulators\RetroArch` | `retroarch.exe` | automatic | GPLv3 (some cores non-commercial) | https://www.retroarch.com/?page=platforms | `Libretro.RetroArch` |
+| Dolphin | `<Lumen>\Emulators\Dolphin` | `Dolphin.exe` | automatic | GPLv2+ | https://dolphin-emu.org/download/ | – |
+| Cemu | `<Lumen>\Emulators\Cemu` | `Cemu.exe` | automatic | MPL-2.0 | https://github.com/cemu-project/Cemu/releases | `Cemu.Cemu` |
+| Azahar | `<Lumen>\Emulators\Azahar` | `azahar.exe` | automatic | GPLv2 | https://azahar-emu.org/ | `AzaharEmu.Azahar` |
+| Ryujinx | `<Lumen>\Emulators\Ryujinx` | `Ryujinx.exe` | page only | MIT | https://ryujinx.app | – |
+| DuckStation | `<Lumen>\Emulators\DuckStation` | `duckstation-qt-x64-ReleaseLTCG.exe` | page only | CC-BY-NC-ND | https://www.duckstation.org | `Stenzek.DuckStation` |
+| PCSX2 | `<Lumen>\Emulators\PCSX2` | `pcsx2-qt.exe` | automatic | GPLv3 | https://pcsx2.net/downloads | `PCSX2Team.PCSX2` |
+| RPCS3 | `<Lumen>\Emulators\RPCS3` | `rpcs3.exe` | automatic | GPLv2 | https://rpcs3.net/download | – |
+| shadPS4 | `<Lumen>\Emulators\shadPS4` | `shadPS4.exe` | automatic | GPLv2+ | https://github.com/shadps4-emu/shadPS4/releases | – |
+| PPSSPP | `<Lumen>\Emulators\PPSSPP` | `PPSSPPWindows64.exe` | automatic | GPLv2+ | https://www.ppsspp.org/download | `PPSSPPTeam.PPSSPP` |
+| Vita3K | `<Lumen>\Emulators\Vita3K` | `Vita3K.exe` | automatic | GPLv2 | https://vita3k.org | – |
+| xemu | `<Lumen>\Emulators\xemu` | `xemu.exe` | automatic | GPLv2 | https://xemu.app | `xemu-project.xemu` |
+| Xenia Canary | `<Lumen>\Emulators\XeniaCanary` | `xenia_canary.exe` | automatic | BSD-3-Clause | https://github.com/xenia-canary/xenia-canary-releases/releases | – |
+| Flycast | `<Lumen>\Emulators\Flycast` | `flycast.exe` | automatic | GPLv2 | https://github.com/flyinghead/flycast/releases | – |
 
 ## Systems
 
@@ -81,4 +85,7 @@ In the first-boot setup, Ⓐ on a missing emulator opens its official page or ru
 | Ludusavi | `<Lumen>\Tools\Ludusavi\ludusavi.exe` | https://github.com/mtkennerly/ludusavi/releases | `mtkennerly.ludusavi` |
 | ffmpeg | `<Lumen>\Tools\ffmpeg.exe` | https://ffmpeg.org/download.html | `Gyan.FFmpeg` |
 
-BIOS and firmware files: dump them from your own consoles. Lumen never downloads or bundles them.
+Both tools can also be downloaded from the setup (Ludusavi on the "Save backups" step).
+
+BIOS and firmware files: dump them from your own consoles (PS3/Vita firmware: free from Sony's official pages).
+Lumen never downloads or bundles BIOS, firmware, keys or games. It creates `<Lumen>\BIOS\<system>\` folders with a README.

@@ -533,9 +533,114 @@
   "Controller first": "Controller zuerst",
   "Everything works with a pad – hold View + Menu for the quick menu, even in a game.": "Alles geht mit dem Pad – View + Menü halten öffnet das Schnellmenü, auch im Spiel.",
   "Your files stay yours": "Deine Dateien bleiben deine",
-  "No games, BIOS files, keys or third-party models are included.": "Keine Spiele, BIOS-Dateien, Schlüssel oder fremden Modelle enthalten."
+  "No games, BIOS files, keys or third-party models are included.": "Keine Spiele, BIOS-Dateien, Schlüssel oder fremden Modelle enthalten.",
+  "automatic (official builds)": "automatisch (offizielle Builds)",
+  "Lumen asks before every download and shows where it comes from": "Lumen fragt vor jedem Download und zeigt, woher er kommt",
+  "Install all missing": "Alle fehlenden installieren",
+  "Downloads each from its official source, then sets it up for the controller": "Lädt jeden von der offiziellen Quelle und richtet ihn für den Controller ein",
+  "Automatic install is off": "Automatische Installation ist aus",
+  "Choose “automatic” above": "Oben „automatisch“ wählen",
+  "  ·  Ⓐ update, set up again or open the folder": "  ·  Ⓐ aktualisieren, neu einrichten oder Ordner öffnen",
+  "Ⓐ opens the official page · put it into ": "Ⓐ öffnet die offizielle Seite · ablegen in ",
+  "Ⓐ download & set up": "Ⓐ herunterladen & einrichten",
+  "Each emulator lives in its own folder below ": "Jeder Emulator liegt in einem eigenen Ordner unter ",
+  ". BIOS files, firmware and games are never included – you add your own.": ". BIOS-Dateien, Firmware und Spiele sind nie dabei – die fügst du selbst hinzu.",
+  "One moment": "Einen Moment",
+  "Another download is still running": "Ein anderer Download läuft noch",
+  "Update": "Aktualisieren",
+  "Set up again": "Neu einrichten",
+  "Fullscreen, controller and folders are set": "Vollbild, Controller und Ordner sind eingestellt",
+  "Setting up failed": "Einrichten fehlgeschlagen",
+  "Installed by Lumen: ": "Von Lumen installiert: ",
+  "“Set up again” sets fullscreen, controller and folders; your old settings files are backed up first.": "„Neu einrichten“ stellt Vollbild, Controller und Ordner ein; deine alten Einstellungsdateien werden vorher gesichert.",
+  "Looking for the latest version …": "Suche die neueste Version …",
+  "No download found": "Kein Download gefunden",
+  "The official source did not answer: ": "Die offizielle Quelle hat nicht geantwortet: ",
+  "Open the official page": "Offizielle Seite öffnen",
+  "from": "von",
+  "Licence: ": "Lizenz: ",
+  "Goes to ": "Ziel: ",
+  ", then Lumen sets fullscreen, controller and folders.": ", danach stellt Lumen Vollbild, Controller und Ordner ein.",
+  "No BIOS, firmware, keys or games – those stay yours to add.": "Kein BIOS, keine Firmware, Keys oder Spiele – die fügst du selbst hinzu.",
+  "Download & set up": "Herunterladen & einrichten",
+  "Each one comes from its official source (GitHub releases, dolphin-emu.org, libretro buildbot) and is checked before it is unpacked: ": "Jeder kommt von seiner offiziellen Quelle (GitHub-Releases, dolphin-emu.org, libretro-Buildbot) und wird vor dem Entpacken geprüft: ",
+  "This can take a while (about 1–2 GB). No BIOS, firmware, keys or games.": "Das kann dauern (etwa 1–2 GB). Kein BIOS, keine Firmware, Keys oder Spiele.",
+  "Installing emulators": "Emulatoren werden installiert",
+  "You can leave this screen – the download continues and a message appears when it is done.": "Du kannst diese Ansicht verlassen – der Download läuft weiter, am Ende erscheint eine Meldung.",
+  "Ⓑ Hide": "Ⓑ Ausblenden",
+  "Starting …": "Starte …",
+  "Fullscreen and controller are set up": "Vollbild und Controller sind eingerichtet",
+  "Not everything worked": "Nicht alles hat geklappt",
+  "Failed: ": "Fehlgeschlagen: ",
+  " – details in the log": " – Details im Log",
+  "Checking the download …": "Prüfe den Download …",
+  "Unpacking …": "Entpacke …",
+  "Applying Lumen's settings …": "Übernehme Lumens Einstellungen …",
+  "Lumen can download each emulator from its official source and set it up for the controller – it asks before every download. BIOS files, firmware and games are never included – you add your own.": "Lumen kann jeden Emulator von seiner offiziellen Quelle laden und für den Controller einrichten – vor jedem Download wird gefragt. BIOS-Dateien, Firmware und Spiele sind nie dabei – die fügst du selbst hinzu.",
+  "Ⓐ get it · it goes into ": "Ⓐ holen · Ziel: ",
+  "Download, update or set up emulators": "Emulatoren laden, aktualisieren oder einrichten",
+  "Retro systems; cores come from the libretro buildbot": "Retro-Systeme; Cores kommen vom libretro-Buildbot",
+  "Needs keys and firmware from your own Switch": "Braucht Keys und Firmware deiner eigenen Switch",
+  "Its licence asks for the official download – set it up in DuckStation itself": "Seine Lizenz verlangt den offiziellen Download – Einstellungen in DuckStation selbst",
+  "Needs a BIOS from your own PS2": "Braucht ein BIOS deiner eigenen PS2",
+  "Needs the PS3 firmware (free from Sony)": "Braucht die PS3-Firmware (kostenlos von Sony)",
+  "Young project – many games don't run yet": "Junges Projekt – viele Spiele laufen noch nicht",
+  "Needs the Vita firmware (free from Sony)": "Braucht die Vita-Firmware (kostenlos von Sony)",
+  "Needs BIOS files from your own Xbox": "Braucht BIOS-Dateien deiner eigenen Xbox",
+  "Dreamcast BIOS optional": "Dreamcast-BIOS optional",
+  "Backs up PC game saves": "Sichert Spielstände von PC-Spielen",
+  "Makes game trailers smaller": "Verkleinert Spiele-Trailer",
+  "RPCS3: install the PS3 firmware (File → Install Firmware) – free from Sony": "RPCS3: PS3-Firmware installieren (File → Install Firmware) – kostenlos von Sony",
+  "Vita3K: start it once, then choose “Set up again”": "Vita3K: einmal starten, dann „Neu einrichten“ wählen",
+  "Vita3K: install the Vita firmware (free from Sony) in its first-start wizard": "Vita3K: Vita-Firmware (kostenlos von Sony) im Start-Assistenten installieren",
+  "  ·  Ⓐ set up again or open the folder": "  ·  Ⓐ neu einrichten oder Ordner öffnen",
+  "Undo Lumen's settings": "Lumens Einstellungen zurücknehmen"
  },
  "patterns": [
+  [
+   "^(.+):\\ settings\\ restored$",
+   "{0}: Einstellungen wiederhergestellt"
+  ],
+  [
+   "^(\\d+)\\ files\\ are\\ back\\ to\\ how\\ they\\ were\\ before\\ Lumen$",
+   "{0} Dateien sind wieder wie vor Lumen"
+  ],
+  [
+   "^Downloading\\ (.+)\\ (\\S+)$",
+   "Lade {0} {1}"
+  ],
+  [
+   "^RetroArch\\ cores\\ (\\d+)\\ of\\ (\\d+)$",
+   "RetroArch-Cores {0} von {1}"
+  ],
+  [
+   "^(.+)\\ set\\ up$",
+   "{0} eingerichtet"
+  ],
+  [
+   "^Also\\ downloads\\ (\\d+)\\ RetroArch\\ cores\\ from\\ the\\ libretro\\ buildbot\\.$",
+   "Lädt außerdem {0} RetroArch-Cores vom libretro-Buildbot."
+  ],
+  [
+   "^Get\\ (.+)\\ (\\S+)\\?$",
+   "{0} {1} holen?"
+  ],
+  [
+   "^Install\\ (\\d+)\\ emulators\\?$",
+   "{0} Emulatoren installieren?"
+  ],
+  [
+   "^(\\d+)\\ emulators\\ are\\ ready$",
+   "{0} Emulatoren sind bereit"
+  ],
+  [
+   "^(.+)\\ is\\ ready$",
+   "{0} ist bereit"
+  ],
+  [
+   "^xemu:\\ put\\ your\\ own\\ Xbox\\ BIOS\\ files\\ into\\ (.+)$",
+   "xemu: eigene Xbox-BIOS-Dateien ablegen in {0}"
+  ],
   [
    "^(\\d+)\\ of\\ (\\d+)\\ installed$",
    "{0} von {1} installiert"
