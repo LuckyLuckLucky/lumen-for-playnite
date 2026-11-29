@@ -109,8 +109,13 @@ namespace ConsoleHub
             }
 
             // 3) install state
+            // N12: many files missing at once = drive/NAS offline -> leave the install state alone instead of hiding a whole library
+            var missing = entries.Count(x => !x.Exists && x.Game.IsInstalled);
+            var offline = missing > 10 && missing * 2 > entries.Count;
+            if (offline) rep.Line($"Library check: {missing} of {entries.Count} game files missing - drive offline? Install state left unchanged");
             foreach (var e in entries)
             {
+                if (offline) break;
                 if (e.Game.IsInstalled != e.Exists)
                 {
                     e.Game.IsInstalled = e.Exists;

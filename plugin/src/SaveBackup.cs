@@ -118,6 +118,7 @@ namespace ConsoleHub
             Directory.CreateDirectory(targetDir);
             var zip = Path.Combine(targetDir, $"{DateTime.Now:yyyy-MM-dd_HH-mm}_{Safe(game)}.zip");
             var tmp = zip + ".part";
+            var skipped = 0;   // N12: unreadable (locked) files - an incomplete backup must not prune complete ones
             using (var fs = new FileStream(tmp, FileMode.Create))
             using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
             {
@@ -128,9 +129,9 @@ namespace ConsoleHub
                     var prefix = $"ordner{i++}/";
                     manifest.AppendLine(prefix + "\t" + d);
                     foreach (var f in Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
-                        try { z.CreateEntryFromFile(f, prefix + f.Substring(d.Length).TrimStart('\\').Replace('\\', '/'), CompressionLevel.Optimal); } catch { }
+                        try { z.CreateEntryFromFile(f, prefix + f.Substring(d.Length).TrimStart('\\').Replace('\\', '/'), CompressionLevel.Optimal); } catch { skipped++; }
                 }
-                foreach (var f in files) { manifest.AppendLine("datei/" + Path.GetFileName(f) + "\t" + f); try { z.CreateEntryFromFile(f, "datei/" + Path.GetFileName(f)); } catch { } }
+                foreach (var f in files) { manifest.AppendLine("datei/" + Path.GetFileName(f) + "\t" + f); try { z.CreateEntryFromFile(f, "datei/" + Path.GetFileName(f)); } catch { skipped++; } }
                 var e = z.CreateEntry("_herkunft.txt");
                 using (var w = new StreamWriter(e.Open(), Encoding.UTF8)) w.Write(manifest.ToString());
             }
@@ -138,7 +139,8 @@ namespace ConsoleHub
             File.Move(tmp, zip);
             // clean up older versions (per game)
             var mine = Directory.GetFiles(targetDir, "*_" + Safe(game) + ".zip").OrderByDescending(f => f).ToList();
-            foreach (var old in mine.Skip(Math.Max(1, HubSettings.Current.BackupVersions))) try { File.Delete(old); } catch { }
+            if (skipped == 0) foreach (var old in mine.Skip(Math.Max(1, HubSettings.Current.BackupVersions))) try { File.Delete(old); } catch { }
+            else rep.Line($"Save backup incomplete: {skipped} files skipped (locked?) - older versions kept");
             rep.Line($"Save backed up: {game} -> {zip}");
         }
 

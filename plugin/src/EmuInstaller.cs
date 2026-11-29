@@ -216,6 +216,8 @@ namespace ConsoleHub
                     output.Write(buf, 0, n); done += n;
                     if (progress != null && total > 0 && (DateTime.Now - last).TotalMilliseconds > 250) { last = DateTime.Now; progress((double)done / total); }
                 }
+                // N12: a cut connection must not install a truncated archive
+                if (resp.ContentLength > 0 && done != resp.ContentLength) throw new IOException($"download incomplete ({done} of {resp.ContentLength} bytes)");
             }
         }
 
@@ -225,7 +227,9 @@ namespace ConsoleHub
             // .7z: Windows' own tar (libarchive) reads 7-Zip archives – no extra tool
             var tar = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "tar.exe");
             var p = Process.Start(new ProcessStartInfo(tar, $"-xf \"{archive}\" -C \"{to}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true });
-            var err = p.StandardError.ReadToEnd(); p.WaitForExit();
+            var errTask = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(600000)) { try { p.Kill(); } catch { } throw new Exception("unpacking timed out"); }   // N12: never hang the worker
+            var err = errTask.Result;
             if (p.ExitCode != 0) throw new Exception("unpacking failed: " + err.Trim());
         }
 

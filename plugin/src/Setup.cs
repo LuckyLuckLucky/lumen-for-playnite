@@ -290,7 +290,7 @@ namespace ConsoleHub
         {
             var s = HubSettings.Current;
             if (dl == null) { HubSound.Play("error", 0.4); return; }
-            if (s.InstallMethod == "winget" && !string.IsNullOrEmpty(dl.Winget))
+            if (s.InstallMethod == "winget" && !string.IsNullOrEmpty(dl.Winget) && System.Text.RegularExpressions.Regex.IsMatch(dl.Winget, @"^[A-Za-z0-9.+_-]+$"))   // N12: the id goes into a cmd line
                 HubOverlay.Ask(L.T($"Install {emu.Name}?"),
                     L.T($"Opens a window that runs: winget install --id {dl.Winget}. winget shows the license and asks you to accept it there. Afterwards move the program into ") + emu.InstallDir + L.T(" if it landed elsewhere."),
                     L.T("Install"), () =>

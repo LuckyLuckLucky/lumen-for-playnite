@@ -307,7 +307,8 @@ namespace ConsoleHub
             lastFrame = now;
             const double k = 120, c = 22;
             vel += ((sel - pos) * k - vel * c) * dt; pos += vel * dt;
-            Layout();
+            // N12: an exception in a Rendering handler ends Playnite (e.g. a corrupt model file) - log once and stop this stage
+            try { Layout(); } catch (Exception ex) { ConsoleHubPlugin.Log.Error(ex, "Stage: frame"); StopRender(); }
         }
 
         /// <summary>4.0 (S3.4): build one deferred object (nearest to the current position first) per idle dispatch.</summary>

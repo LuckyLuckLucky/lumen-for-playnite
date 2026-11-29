@@ -514,7 +514,7 @@ namespace ConsoleHub
             pos += vel * dt;
             if (Math.Abs(target - pos) < 0.0015 && Math.Abs(vel) < 0.002) { pos = target; vel = 0; StopRendering(); StartSway(); }
             PosSnapshot = pos;
-            RenderFrame();
+            try { RenderFrame(); } catch (Exception ex) { ConsoleHubPlugin.Log.Error(ex, "Shelf: frame"); StopRendering(); }   // N12: never throw from Rendering
         }
 
         private void RenderFrame()

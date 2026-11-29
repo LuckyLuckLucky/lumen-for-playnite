@@ -498,7 +498,12 @@ namespace ConsoleHub
             try { return string.IsNullOrEmpty(dir) ? null : Api.ExpandGameVariables(game, dir); } catch { return dir; }
         }
 
-        private static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
+        private static void Open(string url)
+        {
+            // N12: game links come from metadata - only open web pages, never file:/ms-/exe targets
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps)) { HubSound.Play("error", 0.4); return; }
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }
         private static void Start(string exe) { try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); } catch { } }
 
         // ---------- Building blocks ----------

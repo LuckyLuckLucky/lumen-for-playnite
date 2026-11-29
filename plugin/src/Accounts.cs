@@ -36,7 +36,7 @@ namespace ConsoleHub
         public void Save()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(File));
-            System.IO.File.WriteAllText(File, new JavaScriptSerializer().Serialize(this).Replace(",\"", ",\r\n  \"").Replace("{\"", "{\r\n  \"").Replace("\"}", "\"\r\n}"));
+            Store.WriteAtomic(File, new JavaScriptSerializer().Serialize(this).Replace(",\"", ",\r\n  \"").Replace("{\"", "{\r\n  \"").Replace("\"}", "\"\r\n}"));
         }
 
         public static Accounts Load()
@@ -63,7 +63,12 @@ namespace ConsoleHub
                 }
                 return new JavaScriptSerializer().Deserialize<Accounts>(System.IO.File.ReadAllText(File)) ?? new Accounts();
             }
-            catch { return new Accounts(); }
+            catch
+            {
+                // N12: keep an unreadable keys file - a following Save() would otherwise replace every key with blanks
+                try { System.IO.File.Copy(File, File + ".bad-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), true); } catch { }
+                return new Accounts();
+            }
         }
     }
 }

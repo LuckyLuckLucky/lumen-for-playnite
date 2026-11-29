@@ -663,7 +663,7 @@ namespace ConsoleHub
             Report.Line("URI command: " + cmd);
             // 3.2: commands that change data or are meant only for testing run only in test mode (Debug) - never via a foreign playnite:// link
             if (!Diagnostics.Enabled && (cmd == "localscan" || cmd == "restorestats" || cmd == "remove" || cmd == "removedupe" || cmd == "auditapply" ||
-                (cmd == "hub" && args.Arguments.Length > 1 && args.Arguments[1].ToLowerInvariant() == "pncmd")))
+                (cmd == "hub" && args.Arguments.Length > 1 && (args.Arguments[1].ToLowerInvariant() == "pncmd" || args.Arguments[1].ToLowerInvariant() == "pad"))))   // N12: pad could answer an open dialog
             { Report.Line("URI command only allowed in test mode: " + cmd); return; }
             switch (cmd)
             {
@@ -704,6 +704,8 @@ namespace ConsoleHub
                 case "audit": System.Threading.Tasks.Task.Run(() => Audit?.Run(true)); break;
                 case "hub": if (args.Arguments.Length > 1) Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
+                      try   // N12: an exception in a dispatcher callback would end Playnite
+                      {
                         switch (args.Arguments[1])
                         {
                             case "console": Library.PickConsole(); break;
@@ -748,6 +750,8 @@ namespace ConsoleHub
                             case "select": { var g = PlayniteApi.Database.Games.FirstOrDefault(x => x.Name == Uri.UnescapeDataString(args.Arguments.Length > 2 ? args.Arguments[2] : "")); if (g != null) PlayniteApi.MainView.SelectGame(g.Id); break; }
                             default: OpenHub(args.Arguments[1]); break;
                         }
+                      }
+                      catch (Exception ex) { Log.Error(ex, "URI hub/" + args.Arguments[1]); Report.Line("URI hub/" + args.Arguments[1] + " failed: " + ex.Message); }
                     })); break;
                 case "run": Pipeline(); break;
                 case "auditapply": System.Threading.Tasks.Task.Run(() => Audit?.Run(false)); break;

@@ -22,6 +22,7 @@ namespace ConsoleHub
         private volatile bool running = true;
         private ushort prev, prevRaw;
         private DateTime comboSince = DateTime.MaxValue;
+        private bool tickFailed;
         private bool comboFired;
         private readonly Dictionary<PadButton, DateTime> repeatAt = new Dictionary<PadButton, DateTime>();
         private double wheelAcc, hwheelAcc;
@@ -90,7 +91,7 @@ namespace ConsoleHub
             var sw = Stopwatch.StartNew();
             while (running)
             {
-                try { Tick(); } catch { }
+                try { Tick(); } catch (Exception e) { if (!tickFailed) { tickFailed = true; ConsoleHubPlugin.Log.Error(e, "Gamepad tick"); } }   // N12: log once instead of failing silently
                 // ~120 Hz for smooth mouse movement, otherwise ~60 Hz
                 Thread.Sleep(lastMode == PadMode.Mouse ? 8 : 16);
             }
@@ -109,7 +110,7 @@ namespace ConsoleHub
                 buttons |= s.Gamepad.wButtons;
             }
             Connected = any;
-            if (!any) { prev = 0; return; }
+            if (!any) { prev = 0; guideSince = DateTime.MaxValue; comboSince = DateTime.MaxValue; comboFired = false; return; }   // N12: no phantom Guide press on reconnect
             if (buttons != prevRaw || Math.Abs((int)lx) > 9000 || Math.Abs((int)ly) > 9000 || Math.Abs((int)rx) > 9000 || Math.Abs((int)ry) > 9000) LastInput = DateTime.Now;
             prevRaw = buttons;
 
