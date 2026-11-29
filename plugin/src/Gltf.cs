@@ -12,15 +12,15 @@ using System.Windows.Media.Media3D;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Echte 3D-Modelle (glTF 2.0 / .glb) für das Regal, z. B. von Sketchfab ("Download 3D Model" -> glTF).
-    /// Ablage: C:\Emulation\Modelle\&lt;schlüssel&gt;\modell.glb (oder .gltf) – Schlüssel wie n64, snes, nes, gb, gba, switch, ps2 ...
-    /// Optional daneben modell.json:
-    ///   { "label": "Label",          // Material- oder Knotenname, dessen Fläche das Spiel-Cover bekommt (Teilstring)
-    ///     "rotateY": 0, "rotateX": 0,  // Ausrichtung korrigieren (Grad), Vorderseite soll zur Kamera (+Z) zeigen
-    ///     "height": 0.8,                // Höhe im Regal (Welt-Einheiten, Hülle ~1.4)
-    ///     "gloss": 0.3 }                // Glanzlicht (0 = matt)
-    /// Ohne Angabe wird ein Material mit "label", "sticker", "cover" oder "decal" im Namen als Etikett genommen.
-    /// Eigene PBR-Maps (Normal/Rauheit) ignoriert WPF – die Grundfarb-Textur und die Form bleiben erhalten.
+    /// Real 3D models (glTF 2.0 / .glb) for the shelf, e.g. from Sketchfab ("Download 3D Model" -> glTF).
+    /// Location: C:\Emulation\Modelle\&lt;key&gt;\modell.glb (or .gltf) - keys like n64, snes, nes, gb, gba, switch, ps2 ...
+    /// Optionally next to it modell.json:
+    ///   { "label": "Label",          // material or node name whose surface gets the game cover (substring)
+    ///     "rotateY": 0, "rotateX": 0,  // correct orientation (degrees), front should face the camera (+Z)
+    ///     "height": 0.8,                // height on the shelf (world units, case ~1.4)
+    ///     "gloss": 0.3 }                // highlight (0 = matte)
+    /// Without a setting, a material with "label", "sticker", "cover" or "decal" in its name is used as the label.
+    /// WPF ignores custom PBR maps (normal/roughness) - the base colour texture and the shape are kept.
     /// </summary>
     internal class ExternalModel
     {
@@ -31,11 +31,11 @@ namespace ConsoleHub
         public static string Root => LumenPaths.Models;
         private static readonly Dictionary<string, ExternalModel> cache = new Dictionary<string, ExternalModel>();
 
-        /// <summary>Alle vorhandenen Modelle im Hintergrund vorladen (kein Ruckeln beim ersten Anzeigen).</summary>
+        /// <summary>Preload all available models in the background (no stutter on first display).</summary>
         public static void Preload()
         {
             if (!Directory.Exists(Root)) return;
-            // 3.3: eigener Ordner fuer Konsolen-Gehaeuse (getrennt von den Modulen/Huellen im Regal)
+            // 3.3: separate folder for console housings (kept apart from the modules/cases on the shelf)
             try
             {
                 var kd = Path.Combine(Root, "_konsolen"); Directory.CreateDirectory(kd);
@@ -76,9 +76,9 @@ namespace ConsoleHub
         {
             public string label { get; set; } public double rotateY { get; set; } public double rotateX { get; set; } public double rotateZ { get; set; }
             public double height { get; set; } public double gloss { get; set; } = 0.3;
-            public string color { get; set; }            // Kunststofffarbe überschreiben, z. B. "#8C8F95"
-            public double[] labelRect { get; set; }      // Etikett: [x, y, breite, höhe] relativ zur Vorderseite (y von oben)
-            public bool flip { get; set; }               // Vorder-/Rückseite tauschen, falls die Automatik danebenliegt
+            public string color { get; set; }            // override plastic colour, e.g. "#8C8F95"
+            public double[] labelRect { get; set; }      // label: [x, y, width, height] relative to the front (y from the top)
+            public bool flip { get; set; }               // swap front/back if the automatic detection is wrong
             public bool labelFlipV { get; set; }         // label art upside down/mirrored in the model's own UVs -> flip vertically
             public bool labelFlipH { get; set; }         // ... or horizontally
         }
@@ -109,7 +109,7 @@ namespace ConsoleHub
             if (cfg.rotateX != 0) m.Rotate(new Quaternion(new Vector3D(1, 0, 0), cfg.rotateX));
             if (cfg.rotateY != 0) m.Rotate(new Quaternion(new Vector3D(0, 1, 0), cfg.rotateY));
             for (int i = 0; i < tris.Count; i++) tris[i] = m.Transform(tris[i]);
-            // zentrieren und auf Regalhöhe bringen
+            // centre and bring to shelf height
             var b = MeshFiles.Bounds(tris);
             var height = cfg.height > 0 ? cfg.height : (st?.H ?? 1.0);
             var s = height / Math.Max(1e-6, b.SizeY);
@@ -145,16 +145,16 @@ namespace ConsoleHub
         {
             var dir = Path.Combine(Root, key);
             if (!Directory.Exists(dir)) return null;
-            // Sketchfab-Download (ZIP mit scene.gltf + Texturen) einfach in den Ordner legen -> wird hier entpackt
+            // just put a Sketchfab download (ZIP with scene.gltf + textures) into the folder -> it is unpacked here
             if (!Directory.EnumerateFiles(dir, "*.gl*", SearchOption.AllDirectories).Any(f => f.EndsWith(".glb") || f.EndsWith(".gltf")))
                 foreach (var zip in Directory.GetFiles(dir, "*.zip"))
                     try { System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Model ZIP " + zip); }
-            // 3.3: Konsolen-Gehaeuse (konsole.*) gehoeren NICHT zum Modul/Huelle im Regal
+            // 3.3: console housings (konsole.*) do NOT belong to the module/case on the shelf
             var file = Directory.EnumerateFiles(dir, "*.glb", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(dir, "*.gltf", SearchOption.AllDirectories)).FirstOrDefault(f => !IsConsoleFile(f));
             var cfgFile0 = Path.Combine(dir, "modell.json");
             if (file == null)
             {
-                // 3D-Druck-Datei (STL/OBJ): nur Form -> vereinfachen, ausrichten, färben, Etikett aufprojizieren
+                // 3D-print file (STL/OBJ): shape only -> simplify, align, colour, project label on it
                 var mesh = Directory.EnumerateFiles(dir, "*.stl", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(dir, "*.obj", SearchOption.AllDirectories)).Where(f => !IsConsoleFile(f))
                                     .OrderByDescending(f => Path.GetFileNameWithoutExtension(f).Equals("modell", StringComparison.OrdinalIgnoreCase))
                                     .ThenByDescending(f => Path.GetFileName(f).IndexOf("front", StringComparison.OrdinalIgnoreCase) >= 0 || Path.GetFileName(f).IndexOf("top", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -169,7 +169,7 @@ namespace ConsoleHub
             if (m.Parts.Count == 0) return null;
             FlipLabelUv(m, cfg);
 
-            // ausrichten, zentrieren und auf Regalhöhe skalieren
+            // align, centre and scale to shelf height
             var rot = new Transform3DGroup();
             if (cfg.rotateX != 0) rot.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), cfg.rotateX)));
             if (cfg.rotateY != 0) rot.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), cfg.rotateY)));
@@ -200,10 +200,10 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Minimaler glTF-2.0-Leser (Meshes, Knoten-Transformationen, Grundfarbe/-textur).</summary>
+    /// <summary>Minimal glTF 2.0 reader (meshes, node transforms, base colour/texture).</summary>
     internal class GltfFile
     {
-        // ---- JSON-Struktur (nur benötigte Felder) ----
+        // ---- JSON structure (only needed fields) ----
         public class Root
         {
             public List<Node> nodes { get; set; } = new List<Node>();
@@ -261,7 +261,7 @@ namespace ConsoleHub
                 }
             }
             else json = Encoding.UTF8.GetString(bytes);
-            f.root = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Root>(json); // .NET-eigener Leser: auch außerhalb von Playnite testbar
+            f.root = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Root>(json); // .NET's own reader: also testable outside Playnite
             foreach (var b in f.root.buffers)
             {
                 if (b.uri == null) f.buffers.Add(bin);
@@ -343,7 +343,7 @@ namespace ConsoleHub
                     else data = File.ReadAllBytes(Path.Combine(dir, Uri.UnescapeDataString(img.uri)));
                     var bmp = new BitmapImage();
                     bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.StreamSource = new MemoryStream(data);
-                    bmp.DecodePixelWidth = 1024; // genügt fürs Regal, spart Speicher
+                    bmp.DecodePixelWidth = 1024; // enough for the shelf, saves memory
                     bmp.EndInit(); bmp.Freeze();
                     // R7: glTF default alphaMode is OPAQUE = texture alpha must be ignored (WPF used it -> see-through shells, half-drawn screens)
                     BitmapSource src = bmp;
@@ -410,7 +410,7 @@ namespace ConsoleHub
                 var mesh = root.meshes[node.mesh.Value];
                 foreach (var prim in mesh.primitives)
                 {
-                    if (prim.mode != null && prim.mode.Value != 4) continue; // nur Dreiecke
+                    if (prim.mode != null && prim.mode.Value != 4) continue; // triangles only
                     if (!prim.attributes.TryGetValue("POSITION", out var posAcc)) continue;
                     var pos = ReadFloats(posAcc, 3);
                     var g = new MeshGeometry3D();
@@ -427,7 +427,7 @@ namespace ConsoleHub
                         for (int i = 0; i < uv.Length; i += 2) g.TextureCoordinates.Add(new Point(uv[i], uv[i + 1]));
                     }
                     var idx = prim.indices != null ? ReadIndices(prim.indices.Value) : Enumerable.Range(0, g.Positions.Count).ToArray();
-                    // Spiegelungen in der Knotenmatrix kehren die Flächenrichtung um
+                    // mirroring in the node matrix reverses the face direction
                     var flip = world.Determinant < 0;
                     for (int i = 0; i + 2 < idx.Length; i += 3)
                     {
@@ -445,7 +445,7 @@ namespace ConsoleHub
             if (node.children != null) foreach (var c in node.children) Walk(c, world, model, labelKeys);
         }
 
-        /// <summary>Etikett-UVs auf 0..1 strecken, damit das Spiel-Cover genau die Etikettfläche füllt.</summary>
+        /// <summary>Stretch label UVs to 0..1 so the game cover exactly fills the label surface.</summary>
         private static void NormalizeUv(MeshGeometry3D g)
         {
             if (g.TextureCoordinates.Count == 0) return;

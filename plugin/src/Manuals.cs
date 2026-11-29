@@ -17,9 +17,9 @@ using System.Windows.Media;
 namespace ConsoleHub
 {
     /// <summary>
-    /// B5 – Spielanleitungen: vorhandene PDFs im Spielordner werden gefunden; fehlende lädt der Hub bei neuen Spielen einmal von
-    /// ScreenScraper (eigenes Konto + Entwicklerzugang in Konten.json) und legt sie in den Spielordner bzw. neben die ROM.
-    /// Gelesen wird offline im Vollbild (Seiten werden einmal als Bilder vorbereitet).
+    /// B5 – Game manuals: existing PDFs in the game folder are found; missing ones the hub downloads once for new games from
+    /// ScreenScraper (own account + developer access in Konten.json) and puts them in the game folder or next to the ROM.
+    /// Read offline in fullscreen (pages are prepared once as images).
     /// </summary>
     internal class Manuals
     {
@@ -29,7 +29,7 @@ namespace ConsoleHub
 
         public Manuals(IPlayniteAPI api, Reporter rep, string dataDir) { this.api = api; this.rep = rep; ledger = Path.Combine(dataDir, "anleitungen.txt"); Current = this; }
 
-        // ScreenScraper-System-IDs
+        // ScreenScraper system IDs
         private static readonly Dictionary<string, int> Systems = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             { "NES", 3 }, { "SNES", 4 }, { "N64", 14 }, { "GameCube", 13 }, { "GC", 13 }, { "Wii", 16 }, { "Wii U", 18 }, { "Switch", 225 }, { "GB", 9 }, { "GBC", 10 }, { "GBA", 12 },
@@ -72,7 +72,7 @@ namespace ConsoleHub
             foreach (var s in subs) foreach (var f in SafeFiles(s, depth - 1)) yield return f;
         }
 
-        /// <summary>Fehlende Anleitungen von ScreenScraper laden (nur Emulator-Spiele, einmal pro Spiel; erneuter Versuch nach 30 Tagen).</summary>
+        /// <summary>Download missing manuals from ScreenScraper (emulator games only, once per game; retry after 30 days).</summary>
         public void Run(CancellationToken stop)
         {
             var acc = Accounts.Load();
@@ -119,7 +119,7 @@ namespace ConsoleHub
             return true;
         }
 
-        // ======================= Leser =======================
+        // ======================= Reader =======================
         private static List<string> pages; private static int page; private static Image img; private static TextBlock pageNo; private static ScrollViewer sv; private static bool zoom;
 
         public void Open(Game g)

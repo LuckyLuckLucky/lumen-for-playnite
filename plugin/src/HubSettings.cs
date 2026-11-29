@@ -5,13 +5,13 @@ using System.Web.Script.Serialization;
 
 namespace ConsoleHub
 {
-    /// <summary>Einstellungen des Konsolen-Hubs (im Vollbild über "Einstellungen" änderbar), gespeichert als hub-einstellungen.json.</summary>
+    /// <summary>Settings of the console hub (changeable in fullscreen via "Settings"), stored as hub-einstellungen.json.</summary>
     public class HubSettings
     {
-        public bool Debug { get; set; } = false;                  // 3.2: Diagnose-Kanal (Fokus-/Bildzeit-Probe) für scripts\dev; Testmodus: Spielstarts werden blockiert!
-        public string DebugUntil { get; set; } = "";              // Debug gilt nur bis zu diesem Zeitpunkt (yyyy-MM-ddTHH:mm:ss), danach schaltet sich Lumen selbst auf normal zurück
+        public bool Debug { get; set; } = false;                  // 3.2: diagnostic channel (focus/frame-time probe) for scripts\dev; test mode: game launches are blocked!
+        public string DebugUntil { get; set; } = "";              // Debug only applies until this time (yyyy-MM-ddTHH:mm:ss), after that Lumen switches back to normal by itself
         public bool Music { get; set; } = true;
-        public int ScreensaverMinutes { get; set; } = 5;          // 0 = aus
+        public int ScreensaverMinutes { get; set; } = 5;          // 0 = off
         public bool BootAnimation { get; set; } = true;
         public bool ClassicIntro { get; set; } = false;          // 4.0 S5f: true = old boot.mp4 intro instead of the native logo animation
         public int SoundVolume { get; set; } = 100;              // 4.0 S5g: UI sound volume in % (scales every HubSound)
@@ -47,12 +47,20 @@ namespace ConsoleHub
         public List<string> RecompLaunchers { get; set; } = null;   // recomps.json source types used (null = all)
         public string InputMode { get; set; } = "both";            // controller / mouse / both
         public string InstallMethod { get; set; } = "";             // emulators/tools: "links" (official pages) or "winget"; "" = not asked
+        // N2/N3 (2026-11-30): interface settings; defaults = previous behaviour
+        public int StartView { get; set; } = 0;                    // 0 main menu · 1 last world · 2 last console (shelf)
+        public bool Clock12h { get; set; } = false;                // clock in the top bars: false = 24 h
+        public bool ReducedMotion { get; set; } = false;           // shorter / fewer animations
+        public bool HideEmptyConsoles { get; set; } = true;        // console selection lists only systems with games
+        public int ScreensaverStyle { get; set; } = 0;             // 0 artwork slideshow · 1 clock only · 2 black (screen dims)
+        public bool FpsOverlay { get; set; } = false;              // N5 Dev: frame-rate readout top left
+        public int CoverSize { get; set; } = 1;                    // shelf: 0 small · 1 medium · 2 large
         public List<string> PlaytimeWorlds { get; set; } = new List<string> { "pc", "emu", "recomp" };   // 4.0: worlds included in Dev → Check play time
 
         public class Profile
         {
             public string Name { get; set; } = "";
-            public int MaxAge { get; set; } = 0;                   // 0 = alles
+            public int MaxAge { get; set; } = 0;                   // 0 = all
             public List<Guid> Favorites { get; set; } = new List<Guid>();
         }
 
@@ -68,7 +76,7 @@ namespace ConsoleHub
                 var corrupt = false;
                 try { current = File.Exists(FilePath) ? new JavaScriptSerializer().Deserialize<HubSettings>(File.ReadAllText(FilePath)) : null; }
                 catch (Exception e) { corrupt = true; ConsoleHubPlugin.Log.Warn(e, "Read settings"); }
-                // 3.2: eine unlesbare Datei nie still ueberschreiben (Profile/Favoriten) - Kopie behalten
+                // 3.2: never silently overwrite an unreadable file (profiles/favourites) - keep a copy
                 if (corrupt) { try { File.Copy(FilePath, FilePath + ".defekt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), true); } catch { } }
                 if (current == null) { current = new HubSettings { SetupDone = corrupt || File.Exists(FilePath) }; Save(); }   // P2: only a missing file means "fresh install"
                 if (current.Profiles == null || current.Profiles.Count == 0) current.Profiles = new List<Profile> { new Profile { Name = "Ich" } };
@@ -93,7 +101,7 @@ namespace ConsoleHub
         public Profile ActiveProfileData => Profiles.Find(p => p.Name == ActiveProfile) ?? Profiles[0];
     }
 
-    /// <summary>Kleine JSON-Datei je Thema im Datenordner (pro Spiel: Anzeige, Effekte, Mod-Profile, Duplikat-Entscheidungen ...).</summary>
+    /// <summary>Small JSON file per topic in the data folder (per game: display, effects, mod profiles, duplicate decisions ...).</summary>
     internal static class Store
     {
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -109,7 +117,7 @@ namespace ConsoleHub
             }
             return new T();
         }
-        /// <summary>Erst in eine Nebendatei schreiben, dann ersetzen - ein Absturz mitten im Schreiben zerstoert die alte Datei nicht.</summary>
+        /// <summary>Write to a side file first, then replace - a crash in the middle of writing does not destroy the old file.</summary>
         private static readonly object writeLock = new object();
         internal static void WriteAtomic(string path, string text)
         {

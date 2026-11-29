@@ -7,8 +7,8 @@ using System.Windows.Media.Animation;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 3.0 – sichtbares "Gedrückt"-Feedback für alle Knöpfe in Playnite und im Hub, auch bei Controller-Bedienung
-    /// (dort gibt es kein IsPressed – deshalb kurzes Einfedern beim Klick-Ereignis).
+    /// 3.0 – visible "pressed" feedback for all buttons in Playnite and in the hub, also with controller operation
+    /// (there is no IsPressed there – hence a short spring-in on the click event).
     /// </summary>
     internal static class PressFx
     {
@@ -21,7 +21,7 @@ namespace ConsoleHub
             EventManager.RegisterClassHandler(typeof(ButtonBase), ButtonBase.ClickEvent, new RoutedEventHandler((s, e) => Pulse(s as FrameworkElement)), true);
         }
 
-        /// <summary>Element kurz einfedern lassen (0,92 → 1 mit leichtem Überschwingen).</summary>
+        /// <summary>Let an element spring in briefly (0.92 → 1 with slight overshoot).</summary>
         public static void Pulse(FrameworkElement el, double depth = 0.92)
         {
             if (el == null) return;
@@ -31,7 +31,7 @@ namespace ConsoleHub
                 if (el.RenderTransform is ScaleTransform existing && !existing.IsFrozen) st = existing;
                 else if (el.RenderTransform == null || el.RenderTransform == Transform.Identity || el.RenderTransform is MatrixTransform mt && mt.Matrix.IsIdentity)
                 { st = new ScaleTransform(1, 1); el.RenderTransform = st; }
-                else return; // fremde Transformation nicht überschreiben
+                else return; // do not overwrite a foreign transform
                 el.RenderTransformOrigin = new Point(0.5, 0.5);
                 var down = new DoubleAnimation(depth, Tokens.MotionPress);
                 var up = new DoubleAnimation(depth, 1, Tokens.MotionStd) { BeginTime = Tokens.MotionPress, EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 } };

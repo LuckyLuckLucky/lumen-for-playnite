@@ -8,10 +8,10 @@ using System.Windows.Media.Media3D;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 3D-Modelle der Hüllen und Module: aus einem 2D-Umriss extrudiert, mit gefasten Kanten.
-    /// Hüllen: gerundete Ecken je Format (DVD, Blu-ray, Switch, DS, PSP, CD-Jewel-Case).
-    /// Module: Originalkontur (N64 mit Schultern und Griffstufen, SNES mit Griffmulden, Game Boy mit abgeschrägter Ecke ...).
-    /// Jede Form wird einmal berechnet, eingefroren und von allen Hüllen geteilt -> kaum Leistungskosten.
+    /// 3D models of the cases and modules: extruded from a 2D outline, with bevelled edges.
+    /// Cases: rounded corners per format (DVD, Blu-ray, Switch, DS, PSP, CD jewel case).
+    /// Modules: original contour (N64 with shoulders and grip steps, SNES with grip hollows, Game Boy with chamfered corner ...).
+    /// Each shape is computed once, frozen and shared by all cases -> hardly any performance cost.
     /// </summary>
     internal class CaseModel
     {
@@ -31,7 +31,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---------------- Umrisse ----------------
+        // ---------------- Outlines ----------------
         private static List<Point> RoundedRect(double w, double h, double r, int seg = 6)
         {
             var pts = new List<Point>();
@@ -51,7 +51,7 @@ namespace ConsoleHub
             return pts;
         }
 
-        /// <summary>Umriss in Millimetern (Ursprung unten links, gegen den Uhrzeigersinn) auf Weltmaße skalieren und zentrieren.</summary>
+        /// <summary>Scale an outline in millimetres (origin bottom left, counter-clockwise) to world size and centre it.</summary>
         private static List<Point> Mm(double wmm, double hmm, double W, double H, params double[] xy)
         {
             var pts = new List<Point>();
@@ -60,7 +60,7 @@ namespace ConsoleHub
             return pts;
         }
 
-        /// <summary>Kreisbogen in mm-Koordinaten als Punktliste (für Ecken und Griffmulden).</summary>
+        /// <summary>Circular arc in mm coordinates as a point list (for corners and grip hollows).</summary>
         private static double[] ArcMm(double cx, double cy, double r, double a0, double a1, int seg)
         {
             var list = new List<double>();
@@ -80,7 +80,7 @@ namespace ConsoleHub
             switch (st.Key)
             {
                 case "n64":
-                    // 116 x 75 mm: breite, gerundete Schultern oben, leicht gewölbte Oberkante, Griffstufen an den Seiten
+                    // 116 x 75 mm: wide, rounded shoulders on top, slightly curved top edge, grip steps on the sides
                     return Mm(116, 78, W, H, Cat(
                         new double[] { 5, 0, 111, 0 }, ArcMm(111, 5, 5, -90, 0, 3),
                         new double[] { 116, 46, 114, 48, 114, 56, 116, 58 },
@@ -90,7 +90,7 @@ namespace ConsoleHub
                         new double[] { 0, 58, 2, 56, 2, 48, 0, 46 },
                         ArcMm(5, 5, 5, 180, 270, 3)));
                 case "snes":
-                    // Super Famicom / PAL: gerundete Oberseite, runde Griffmulden links und rechts
+                    // Super Famicom / PAL: rounded top, round grip hollows left and right
                     return Mm(128, 89, W, H, Cat(
                         new double[] { 4, 0, 124, 0 }, ArcMm(124, 4, 4, -90, 0, 3),
                         new double[] { 128, 50 }, ArcMm(128, 60, 7, -90, -270, 8),
@@ -105,7 +105,7 @@ namespace ConsoleHub
                         ArcMm(4, 129, 4, 90, 180, 3), new double[] { 0, 4 }, ArcMm(4, 4, 4, 180, 270, 3)));
                 case "gb":
                 case "gbc":
-                    // Game-Boy-Modul: oben rechts abgeschrägte Ecke
+                    // Game Boy module: chamfered corner at the top right
                     return Mm(57, 65, W, H, Cat(
                         new double[] { 2, 0, 55, 0, 57, 2, 57, 57, 51, 65, 2, 65, 0, 63, 0, 2 }));
                 case "gba":
@@ -114,7 +114,7 @@ namespace ConsoleHub
                         ArcMm(5, 30, 5, 90, 170, 4), new double[] { 0, 29, 0, 2 }));
                 case "md":
                 case "32x":
-                    // Mega-Drive-Modul: abgeschrägte Schultern oben
+                    // Mega Drive module: chamfered shoulders on top
                     return Mm(110, 120, W, H, Cat(
                         new double[] { 5, 0, 105, 0, 110, 5, 110, 100, 98, 120, 12, 120, 0, 100, 0, 5 }));
                 default:
@@ -132,7 +132,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---------------- Aufbau ----------------
+        // ---------------- Build ----------------
         private static CaseModel Build(CaseStyle st)
         {
             double W = st.W, H = st.H, D = st.D;
@@ -145,15 +145,15 @@ namespace ConsoleHub
             var m = new CaseModel { W = W, H = H, D = D };
             Func<Point, Point> uv = p => new Point((p.X + W / 2) / W, (H / 2 - p.Y) / H);
 
-            // Vorder- und Rückseite (Rückseite gespiegelt, damit Rücken-Texturen passen würden)
+            // front and back (back mirrored so back textures would fit)
             m.Front = Cap(inner, zf, true, uv);
             m.Back = Cap(inner, zb, false, p => new Point(1 - uv(p).X, uv(p).Y));
-            // Fasen vorn und hinten
+            // bevels front and back
             var bevel = new MeshGeometry3D();
             Ring(bevel, outer, zf - b, inner, zf, +1);
             Ring(bevel, outer, zb + b, inner, zb, -1);
             m.Bevel = bevel;
-            // Seitenband: gerade linke/rechte Seite = Rücken (Titel), Rest = Kante
+            // side band: straight left/right side = spine (title), rest = edge
             var spine = new MeshGeometry3D(); var band = new MeshGeometry3D();
             for (int i = 0; i < outer.Count; i++)
             {
@@ -163,7 +163,7 @@ namespace ConsoleHub
                 var isSpine = st.SpineTitle && Math.Abs(n.X) > 0.97 && Math.Abs(Math.Abs(p0.X) - W / 2) < 0.02;
                 if (isSpine)
                 {
-                    // Rücken-Textur: u entlang der Tiefe, v entlang der Höhe
+                    // spine texture: u along the depth, v along the height
                     Func<double, double> u = z => n.X < 0 ? (z - zb) / D : (zf - z) / D;
                     Quad(spine, new Point3D(p0.X, p0.Y, zf - b), new Point3D(p1.X, p1.Y, zf - b), new Point3D(p1.X, p1.Y, zb + b), new Point3D(p0.X, p0.Y, zb + b),
                          new Vector3D(n.X, n.Y, 0),
@@ -175,9 +175,9 @@ namespace ConsoleHub
                          new Vector3D(n.X, n.Y, 0), new Point(0, 0), new Point(1, 0), new Point(1, 1), new Point(0, 1));
             }
             m.Spine = spine; m.Band = band;
-            // Auswahlrahmen: Umriss etwas größer, knapp hinter der Vorderseite
+            // selection frame: outline slightly larger, just behind the front
             m.Frame = Cap(Offset(outer, 0.012), zf - b * 0.5 - 0.002, true, uv);
-            // Glanzfläche: genau auf der Vorderseite
+            // gloss surface: exactly on the front
             m.Glare = Cap(inner, zf + 0.002, true, uv);
             foreach (var g in new[] { m.Front, m.Back, m.Spine, m.Band, m.Bevel, m.Frame, m.Glare }) g.Freeze();
             return m;
@@ -198,7 +198,7 @@ namespace ConsoleHub
             return a / 2;
         }
 
-        /// <summary>Umriss parallel verschieben (positiv = nach außen) – für Fasen und Auswahlrahmen.</summary>
+        /// <summary>Offset an outline in parallel (positive = outwards) - for bevels and selection frame.</summary>
         private static List<Point> Offset(List<Point> p, double dist)
         {
             var res = new List<Point>(p.Count);
@@ -215,7 +215,7 @@ namespace ConsoleHub
             return res;
         }
 
-        /// <summary>Flache Kappe (Vorder-/Rückseite) per Ear-Clipping triangulieren.</summary>
+        /// <summary>Triangulate a flat cap (front/back) by ear clipping.</summary>
         private static MeshGeometry3D Cap(List<Point> poly, double z, bool front, Func<Point, Point> uv)
         {
             var mesh = new MeshGeometry3D();
@@ -238,7 +238,7 @@ namespace ConsoleHub
                 for (int i = 0; i < idx.Count; i++)
                 {
                     int a = idx[(i - 1 + idx.Count) % idx.Count], b = idx[i], c = idx[(i + 1) % idx.Count];
-                    if (Cross(poly[a], poly[b], poly[c]) <= 1e-12) continue; // nicht konvex
+                    if (Cross(poly[a], poly[b], poly[c]) <= 1e-12) continue; // not convex
                     bool inside = false;
                     foreach (var j in idx)
                     {
@@ -251,7 +251,7 @@ namespace ConsoleHub
                     clipped = true;
                     break;
                 }
-                if (!clipped) break; // entartet -> Rest als Fächer
+                if (!clipped) break; // degenerate -> rest as a fan
             }
             for (int i = 1; i + 1 < idx.Count; i++) yield return Tuple.Create(idx[0], idx[i], idx[i + 1]);
         }
@@ -263,7 +263,7 @@ namespace ConsoleHub
             return d1 >= 0 && d2 >= 0 && d3 >= 0;
         }
 
-        /// <summary>Ring zwischen zwei gleich langen Umrissen (Fase). dir: +1 vorne, -1 hinten.</summary>
+        /// <summary>Ring between two outlines of equal length (bevel). dir: +1 front, -1 back.</summary>
         private static void Ring(MeshGeometry3D mesh, List<Point> a, double za, List<Point> b, double zb, int dir)
         {
             for (int i = 0; i < a.Count; i++)
@@ -277,7 +277,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Viereck mit flacher Normale; Wicklung wird so gedreht, dass die Fläche nach außen zeigt.</summary>
+        /// <summary>Quad with a flat normal; winding is turned so the face points outwards.</summary>
         private static void Quad(MeshGeometry3D mesh, Point3D p0, Point3D p1, Point3D p2, Point3D p3, Vector3D outward,
                                  Point t0, Point t1, Point t2, Point t3)
         {
@@ -296,7 +296,7 @@ namespace ConsoleHub
 
     internal static class ArcExt
     {
-        /// <summary>Punktpaare einer Koordinatenliste umkehren (Bogen in Gegenrichtung).</summary>
+        /// <summary>Reverse the point pairs of a coordinate list (arc in opposite direction).</summary>
         public static double[] Reverse2(this double[] xy)
         {
             var r = new double[xy.Length];

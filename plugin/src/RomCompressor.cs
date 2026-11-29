@@ -21,7 +21,7 @@ namespace ConsoleHub
         public string[] From { get; set; }
         public string To { get; set; }
         public string Method { get; set; }      // chd-cd, chd-dvd, rvz, cso, zip, wua, move
-        public string MoveTo { get; set; }      // nur Methode "move": Zielordner (relativ zum ROM-Ordner)
+        public string MoveTo { get; set; }      // only method "move": target folder (relative to the ROM folder)
     }
 
     internal class FormatsConfig
@@ -29,17 +29,17 @@ namespace ConsoleHub
         public Dictionary<string, string> Tools { get; set; } = new Dictionary<string, string>();
         public List<FormatRule> Rules { get; set; } = new List<FormatRule>();
         public bool Enabled { get; set; } = true;
-        public bool DeleteOriginals { get; set; }                       // false: Originale nur beiseitelegen
+        public bool DeleteOriginals { get; set; }                       // false: just put originals aside
         public string OriginalsFolder { get; set; } = "_Originale (konvertiert)";
-        public int StableSeconds { get; set; } = 45;                     // Datei so lange unverändert -> Kopieren fertig
+        public int StableSeconds { get; set; } = 45;                     // file unchanged for this long -> copying done
     }
 
     /// <summary>
-    /// Platzsparende Formate: wandelt ROMs automatisch in das beste vom jeweiligen Emulator unterstützte Format um
-    /// (CD-Systeme -> CHD, GameCube/Wii -> RVZ, PSP -> CSO, Wii U -> WUA, Module -> ZIP).
-    /// Ablauf je Datei: umwandeln (niedrige Priorität) -> Ergebnis prüfen -> Playnite-Pfad umstellen (Statistik bleibt)
-    /// -> Original in den Ordner "_Originale (konvertiert)" verschieben (nur bei DeleteOriginals=true löschen).
-    /// Läuft nie während ein Spiel läuft.
+    /// Space-saving formats: automatically converts ROMs into the best format the respective emulator supports
+    /// (CD systems -> CHD, GameCube/Wii -> RVZ, PSP -> CSO, Wii U -> WUA, cartridges -> ZIP).
+    /// Flow per file: convert (low priority) -> verify result -> switch Playnite path (stats are kept)
+    /// -> move original to the folder "_Originale (konvertiert)" (delete only with DeleteOriginals=true).
+    /// Never runs while a game is running.
     /// </summary>
     internal class RomCompressor
     {
@@ -54,9 +54,9 @@ namespace ConsoleHub
         private long savedBytes;
         private int converted;
         public volatile string Status = "";
-        /// <summary>Nach dem Verschieben in einen anderen System-Ordner (Bibliothekspflege anstoßen).</summary>
+        /// <summary>After moving to another system folder (trigger the library maintenance).</summary>
         public event Action Moved;
-        /// <summary>true = Spielordner wird gerade verschoben/gepackt (Live-Erkennung pausieren).</summary>
+        /// <summary>true = game folder is being moved/packed right now (pause live detection).</summary>
         public Action<bool> Busy;
 
         public RomCompressor(IPlayniteAPI api, Reporter rep, FormatsConfig cfg, string romRoot, Func<bool> gameRunning)
@@ -71,12 +71,12 @@ namespace ConsoleHub
             thread.Start();
         }
 
-        /// <summary>Von der Live-Erkennung aufgerufen, wenn sich im ROM-Ordner etwas ändert.</summary>
+        /// <summary>Called by the live detection when something changes in the ROM folder.</summary>
         public void Poke() => wake.Set();
 
         private void Loop()
         {
-            Thread.Sleep(TimeSpan.FromSeconds(60)); // Playnite erst in Ruhe starten lassen
+            Thread.Sleep(TimeSpan.FromSeconds(60)); // let Playnite start in peace first
             while (true)
             {
                 try
@@ -122,7 +122,7 @@ namespace ConsoleHub
                     }
                     if (rule.Method == "wua")
                     {
-                        // entpackte Wii-U-Spiele: Ordner mit code\*.rpx und meta\meta.xml
+                        // unpacked Wii U games: folder with code\*.rpx and meta\meta.xml
                         foreach (var meta in SafeFiles(dir, "meta.xml", SearchOption.AllDirectories))
                         {
                             var game = Path.GetDirectoryName(Path.GetDirectoryName(meta));
@@ -137,7 +137,7 @@ namespace ConsoleHub
                     {
                         var ext = Path.GetExtension(f).TrimStart('.').ToLowerInvariant();
                         if (!rule.From.Contains(ext) || Excluded(f) || failed.Contains(f)) continue;
-                        if (ext == "bin" && rule.Method.StartsWith("chd") && HasSheet(f)) continue; // .bin gehört zu einer .cue/.gdi
+                        if (ext == "bin" && rule.Method.StartsWith("chd") && HasSheet(f)) continue; // .bin belongs to a .cue/.gdi
                         if (!Stable(f)) continue;
                         return new Job { Rule = rule, Input = f, SystemDir = dir };
                     }
@@ -162,7 +162,7 @@ namespace ConsoleHub
                             .Any(s => File.ReadAllText(s).IndexOf(Path.GetFileName(bin), StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
-        /// <summary>Datei/Ordner ist fertig kopiert (seit StableSeconds unverändert und nicht gesperrt).</summary>
+        /// <summary>File/folder is fully copied (unchanged since StableSeconds and not locked).</summary>
         private bool Stable(string path)
         {
             try
@@ -177,7 +177,7 @@ namespace ConsoleHub
             catch { return false; }
         }
 
-        // ---------------- Umwandeln ----------------
+        // ---------------- Convert ----------------
         private void Run(Job job)
         {
             var rule = job.Rule;
@@ -189,7 +189,7 @@ namespace ConsoleHub
             var final = rule.Method == "move" ? Path.Combine(outDir, Path.GetFileName(input)) : Path.Combine(outDir, name + "." + rule.To);
             if (File.Exists(final))
             {
-                // vom Konverter selbst fertig erzeugt, aber vor den Abschlussschritten unterbrochen (z. B. Absturz) -> fortsetzen
+                // fully produced by the converter itself, but interrupted before the final steps (e.g. crash) -> resume
                 if (Ledger().Contains(final))
                 {
                     rep.Line($"Formats: resuming interrupted conversion: {Path.GetFileName(final)}");
@@ -201,7 +201,7 @@ namespace ConsoleHub
                 }
                 rep.Line($"Formats: skipped, target already exists: {final}"); failed.Add(input); return;
             }
-            // Zwischendatei außerhalb des ROM-Ordners (gleiches Laufwerk -> am Ende nur umbenennen): kein Scanner sieht Halbfertiges
+            // temp file outside the ROM folder (same drive -> just rename at the end): no scanner sees half-finished files
             var work = Path.Combine(Path.GetPathRoot(romRoot), "Emulation", "Temp", "convert");
             Directory.CreateDirectory(work);
             var tmp = Path.Combine(work, name + "." + rule.To);
@@ -218,7 +218,7 @@ namespace ConsoleHub
                 {
                     case "move":
                         File.Move(input, final); UpdateGames(input, final); rep.Line($"Formats: moved {input} -> {final}");
-                        Moved?.Invoke(); // Plattform/Emulator passend zum neuen Ordner korrigieren
+                        Moved?.Invoke(); // fix platform/emulator to match the new folder
                         return;
                     case "chd-cd": Tool("chdman", $"createcd -i \"{input}\" -o \"{tmp}\" -f"); Tool("chdman", $"verify -i \"{tmp}\""); break;
                     case "chd-dvd": Tool("chdman", $"createdvd -i \"{input}\" -o \"{tmp}\" -f"); Tool("chdman", $"verify -i \"{tmp}\""); break;
@@ -294,7 +294,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---- ZIP: ein Eintrag, beste Kompression, Prüfung per SHA1 ----
+        // ---- ZIP: one entry, best compression, verified via SHA1 ----
         private static void Zip(string input, string tmp)
         {
             using (var fs = new FileStream(tmp, FileMode.Create))
@@ -311,7 +311,7 @@ namespace ConsoleHub
 
         private static byte[] Hash(Stream s) { using (var h = SHA1.Create()) return h.ComputeHash(s); }
 
-        /// <summary>3DS: komprimierte Datei zurückwandeln und bitgenau mit dem Original vergleichen.</summary>
+        /// <summary>3DS: convert the compressed file back and compare bit-exactly with the original.</summary>
         private void VerifyRoundtrip(string original, string compressed, string work)
         {
             var back = Path.Combine(work, "pruefung" + Path.GetExtension(original));
@@ -327,7 +327,7 @@ namespace ConsoleHub
 
         private static void VerifyCso(string iso, string cso)
         {
-            // CSO-Kopf: "CISO", danach die ursprüngliche Größe (uint64 ab Byte 8)
+            // CSO header: "CISO", then the original size (uint64 from byte 8)
             using (var f = File.OpenRead(cso))
             {
                 var head = new byte[24]; f.Read(head, 0, 24);
@@ -336,7 +336,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---- Wii U: entpackter Spielordner -> .wua (Cemu-Archiv) ----
+        // ---- Wii U: unpacked game folder -> .wua (Cemu archive) ----
         private string WuaName(string gameDir)
         {
             var n = Path.GetFileName(gameDir);
@@ -351,8 +351,8 @@ namespace ConsoleHub
             var ver = meta.Root.Element("title_version")?.Value?.Trim() ?? "0";
             if (string.IsNullOrEmpty(id)) throw new IOException("title_id missing in meta.xml");
             if (int.TryParse(ver, out var v)) ver = v.ToString();
-            // Cemu erwartet im Archiv "<titleid>_v<version>\code|content|meta" – Ordner kurz umbenennen statt kopieren
-            // außerhalb des ROM-Ordners (gleiches Laufwerk -> Umbenennen statt Kopieren), damit kein Scanner den Zwischenstand sieht
+            // Cemu expects "<titleid>_v<version>\code|content|meta" in the archive - rename the folder briefly instead of copying
+            // outside the ROM folder (same drive -> rename instead of copy), so no scanner sees the intermediate state
             var stage = Path.Combine(Path.GetPathRoot(gameDir), "Emulation", "Temp", "wua_" + id);
             Directory.CreateDirectory(Path.GetDirectoryName(stage));
             var inner = Path.Combine(stage, id.ToLowerInvariant() + "_v" + ver);
@@ -362,7 +362,7 @@ namespace ConsoleHub
             finally { Directory.Move(inner, gameDir); try { Directory.Delete(stage); } catch { } }
         }
 
-        // ---------------- Originale, Pfade ----------------
+        // ---------------- Originals, paths ----------------
         private static List<string> Originals(string input, string method)
         {
             if (method == "wua") return new List<string> { input };
@@ -406,7 +406,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Mehrteilige Spiele (.m3u) auf die neue Datei umschreiben.</summary>
+        /// <summary>Rewrite multi-part games (.m3u) to the new file.</summary>
         private void UpdateM3u(string dir, List<string> originals, string final)
         {
             foreach (var m3u in SafeFiles(dir, "*.m3u", SearchOption.AllDirectories))
@@ -422,7 +422,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Spiele, die auf das Original zeigen, auf die neue Datei umstellen – Spielzeit, Cover usw. bleiben.</summary>
+        /// <summary>Switch games that point to the original to the new file - play time, cover etc. stay.</summary>
         private void UpdateGames(string original, string final)
         {
             api.MainView.UIDispatcher.Invoke(() =>
@@ -435,7 +435,7 @@ namespace ConsoleHub
                         var full = Expand(r.Path, g.InstallDirectory);
                         if (full == null) continue;
                         var hit = string.Equals(full, original, StringComparison.OrdinalIgnoreCase) ||
-                                  full.StartsWith(original.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); // Wii U: rpx im Ordner
+                                  full.StartsWith(original.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); // Wii U: rpx in the folder
                         if (!hit) continue;
                         var dir = Path.GetDirectoryName(final);
                         g.InstallDirectory = dir;

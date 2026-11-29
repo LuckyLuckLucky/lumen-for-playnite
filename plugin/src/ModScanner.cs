@@ -6,12 +6,12 @@ using System.Linq;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Findet installierte Mods im Spielordner und schaltet sie ein/aus – ohne etwas zu löschen:
-    ///  - BepInEx (Unity):       BepInEx\plugins\*            aus = nach BepInEx\plugins_aus\ verschoben
-    ///  - MelonLoader (Unity):   Mods\*.dll                   aus = nach Mods_aus\ verschoben
-    ///  - SMAPI (Stardew Valley): Mods\&lt;Ordner mit manifest.json&gt;  aus = Ordnername mit "." davor (so ignoriert SMAPI ihn)
-    ///  - tModLoader/Terraria, Minecraft u. a.: Mods\ bzw. mods\ (Dateien/Ordner)   aus = nach mods_aus\ verschoben
-    ///  - Bethesda-Plugins (Data\*.esp/.esl): aus = Endung ".aus" angehängt
+    /// Finds installed mods in the game folder and switches them on/off - without deleting anything:
+    ///  - BepInEx (Unity):       BepInEx\plugins\*            off = moved to BepInEx\plugins_aus\
+    ///  - MelonLoader (Unity):   Mods\*.dll                   off = moved to Mods_aus\
+    ///  - SMAPI (Stardew Valley): Mods\&lt;folder with manifest.json&gt;  off = folder name with "." in front (SMAPI ignores it that way)
+    ///  - tModLoader/Terraria, Minecraft etc.: Mods\ or mods\ (files/folders)   off = moved to mods_aus\
+    ///  - Bethesda plugins (Data\*.esp/.esl): off = extension ".aus" appended
     /// </summary>
     internal static class ModScanner
     {
@@ -41,9 +41,9 @@ namespace ConsoleHub
                 }
                 // MelonLoader
                 if (mods != null && Directory.Exists(Path.Combine(root, "MelonLoader"))) { AddMoved(list, mods, mods + Off, "MelonLoader", "*.dll"); continue; }
-                // allgemeiner Mods-Ordner
+                // general mods folder
                 if (mods != null) AddMoved(list, mods, mods + Off, "Mods");
-                // Bethesda-Plugins
+                // Bethesda plugins
                 var data = Path.Combine(root, "Data");
                 if (Directory.Exists(data) && Directory.GetFiles(data, "*.esm").Length > 0)
                     foreach (var f in Directory.GetFiles(data).Where(f => Regex(f)))
@@ -63,7 +63,7 @@ namespace ConsoleHub
             return l.EndsWith(".esp") || l.EndsWith(".esl");
         }
 
-        /// <summary>Spielordner selbst und eine Ebene darunter (Kopien liegen oft verschachtelt).</summary>
+        /// <summary>Game folder itself and one level below (copies are often nested).</summary>
         private static IEnumerable<string> Roots(string dir)
         {
             yield return dir;
@@ -89,7 +89,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Mod ein- bzw. ausschalten. Gibt den neuen Zustand zurück (bei Fehler den alten).</summary>
+        /// <summary>Switch a mod on or off. Returns the new state (the old one on error).</summary>
         public static bool Toggle(Mod m)
         {
             try

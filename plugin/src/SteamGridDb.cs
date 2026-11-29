@@ -12,8 +12,8 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// B2 – Logos und Heldenbilder von SteamGridDB (eigener Schlüssel in Konten.json). Logo -> ExtraMetadata\games\&lt;id&gt;\Logo.png
-    /// (wird von Regal, Big Art und Bildschirmschoner genutzt); Heldenbild als Hintergrund, wenn keiner da ist.
+    /// B2 – Logos and hero images from SteamGridDB (own key in Konten.json). Logo -> ExtraMetadata\games\&lt;id&gt;\Logo.png
+    /// (used by shelf, Big Art and screensaver); hero image as background if there is none.
     /// </summary>
     internal class SteamGridDb
     {
@@ -118,7 +118,7 @@ namespace ConsoleHub
         {
             var r = Get(path);
             var list = (r?["data"] as IEnumerable)?.OfType<Dictionary<string, object>>().ToList();
-            // Bewertung: Stimmen zuerst, keine NSFW/Humor-Bilder
+            // rating: votes first, no NSFW/humour images
             var best = list?.Where(x => !(x.TryGetValue("nsfw", out var n) && n is bool nb && nb) && !(x.TryGetValue("humor", out var h) && h is bool hb && hb))
                            .OrderByDescending(x => x.TryGetValue("score", out var sc) ? Convert.ToDouble(sc) : 0).FirstOrDefault();
             return best?["url"] as string;

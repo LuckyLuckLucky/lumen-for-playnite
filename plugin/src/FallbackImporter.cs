@@ -9,9 +9,9 @@ using System.Text.RegularExpressions;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Eigener Import über die offizielle API – wird benutzt, wenn Playnites internes Bibliotheks-Update
-    /// blockiert ist (z. B. weil ein anderes Plugin auf eine Eingabe wartet). Verhält sich wie Playnites Scanner:
-    /// gleiche Ordner, gleiche Dateiendungen, Mehrteiler (cue/bin, m3u, gdi) werden zusammengefasst.
+    /// Own import via the official API – used when Playnite's internal library update
+    /// is blocked (e.g. because another plugin waits for input). Behaves like Playnite's scanner:
+    /// same folders, same file extensions, multi-part files (cue/bin, m3u, gdi) are combined.
     /// </summary>
     internal class FallbackImporter
     {
@@ -41,7 +41,7 @@ namespace ConsoleHub
             {
                 if (!Directory.Exists(sc.Directory)) continue;
                 var exts = EmuInfo.ProfileExtensions(api, sc);
-                if (exts.Count == 0) continue; // z. B. PS3-Ordnererkennung -> nur Playnite selbst
+                if (exts.Count == 0) continue; // e.g. PS3 folder detection -> Playnite itself only
                 var plat = db.Platforms[sc.OverridePlatformId];
                 List<string> files;
                 try
@@ -51,11 +51,11 @@ namespace ConsoleHub
                 }
                 catch (Exception e) { rep.Line("Folder not readable: " + sc.Directory + " – " + e.Message); continue; }
 
-                // von Playlisten referenzierte Dateien nicht einzeln importieren
+                // do not import files referenced by playlists individually
                 var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pl in files.Where(f => Playlists.Contains(Ext(f))))
                     foreach (var r in Referenced(pl)) referenced.Add(r);
-                // Gleichnamige .bin/.img neben einer .cue ebenfalls überspringen
+                // also skip same-named .bin/.img next to a .cue
                 foreach (var f in files.Where(f => Ext(f) == "bin" || Ext(f) == "img"))
                     if (File.Exists(Path.ChangeExtension(f, ".cue"))) referenced.Add(f);
 
@@ -81,7 +81,7 @@ namespace ConsoleHub
                     rep.Line($"Imported (own scan): {name} [{plat?.Name}]");
                 }
             }
-            // Cover/Metadaten lädt die anschließende Bibliothekspflege (einmal pro Spiel)
+            // cover/metadata are loaded by the library maintenance afterwards (once per game)
             return imported.Count;
         }
 

@@ -13,8 +13,8 @@ using System.Windows;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Konsolen-Hub: Emulation (Emulatoren, Scanner, Live-Erkennung), PC-Spiele-Erkennung, Apps (Browser/YouTube/Twitch/Discord),
-    /// Quick-Menü (View + Menü halten), Controller-Maus, Standby-Schutz und Theme-Elemente.
+    /// Console hub: emulation (emulators, scanner, live detection), PC game detection, apps (browser/YouTube/Twitch/Discord),
+    /// quick menu (View + Menu held), controller mouse, standby protection and theme elements.
     /// </summary>
     public class ConsoleHubPlugin : GenericPlugin, IQuickMenuHost
     {
@@ -87,11 +87,11 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Mona Sans (liegt im Theme-Ordner) für das Lumen-Theme registrieren – ohne Installation in Windows.</summary>
+        /// <summary>Register Mona Sans (lives in the theme folder) for the Lumen theme - without installing it in Windows.</summary>
         private void ApplyFonts()
         {
             if (PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return;
-            if (Application.Current.TryFindResource("HeroScrimLeft") == null) return; // nur mit Lumen
+            if (Application.Current.TryFindResource("HeroScrimLeft") == null) return; // only with Lumen
             // P3: the fonts ship with the plugin (assetsonts) – Playnite's Toolbox leaves a theme's Fonts folder out of the .pthm,
             // and a theme installed from a .pthm lives in a folder named after its id. The dev theme folder stays as fallback.
             var dir = Path.Combine(PluginDir, "assets", "fonts");
@@ -114,7 +114,7 @@ namespace ConsoleHub
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
             Try("Crash guard", () => CrashGuard.Recover(Report));
-            // 3.3: Playnites "Guide-Taste holt Playnite nach vorne" stiehlt dem Spiel den Fokus und zeigt den Spielstatus-Bildschirm; Lumen nutzt die Xbox-Taste selbst (Schnellmenue)
+            // 3.3: Playnite's "Guide button brings Playnite to the front" steals the game's focus and shows the game status screen; Lumen uses the Xbox button itself (quick menu)
             Try("Guide button", () => { if (PlayniteApi.ApplicationSettings.Fullscreen.GuideButtonFocus) Report.Line("WARNING: fullscreenConfig.json -> GuideButtonFocus is on; the Xbox button brings Playnite to the front (set it to false, quit Playnite)."); });
             Try("Fonts", ApplyFonts);
             Try("Press animations", PressFx.Install);
@@ -133,14 +133,14 @@ namespace ConsoleHub
                 Watcher = new LibraryWatcher(PlayniteApi, Config, Maintenance, Report, () => runningGames > 0);
                 Watcher.Start();
                 EmuInstaller.Installed -= OnEmulatorInstalled; EmuInstaller.Installed += OnEmulatorInstalled;   // P2b: new emulator → its games appear
-                // platzsparende Formate (CHD, RVZ, CSO, WUA, ZIP) – Regeln in formats.json
+                // space-saving formats (CHD, RVZ, CSO, WUA, ZIP) - rules in formats.json
                 var fmtPath = LumenPaths.ConfigFile("formats.json");
                 if (File.Exists(fmtPath))
                 {
                     var fmt = Serialization.FromJson<FormatsConfig>(LumenPaths.ReadConfig("formats.json"));
                     Compressor = new RomCompressor(PlayniteApi, Report, fmt, Config.RomRoot, () => runningGames > 0);
                     Watcher.Activity += Compressor.Poke;
-                    Compressor.Busy = b => Watcher.Paused = b; // während Ordner gepackt werden: keine "fehlt"-Markierung, kein Neu-Import
+                    Compressor.Busy = b => Watcher.Paused = b; // while folders are being packed: no "missing" marking, no re-import
                     Compressor.Moved += () => System.Threading.Tasks.Task.Run(() => { try { Maintenance.Run(); } catch (Exception e) { Report.Line("ERROR maintenance after move: " + e.Message); } });
                     Compressor.Start();
                 }
@@ -163,13 +163,13 @@ namespace ConsoleHub
             {
                 Tabs = new ConsoleTabs(PlayniteApi, Report);
                 Tabs.Sync();
-                // 2.0: zuletzt gewählte Konsole + Liste wiederherstellen
+                // 2.0: restore last selected console + list
                 var applyTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
                 applyTimer.Tick += (s, e) => { applyTimer.Stop(); Try("Selection", Library.Apply); };
                 applyTimer.Start();
                 string lastConsole = null;
                 Library.Changed += () => { var c = Library.CurrentConsole; if (lastConsole != null && c != lastConsole) HubSound.ConsoleSwitched(c); lastConsole = c; };
-                // neue/entfernte Spiele (z. B. erste ROM einer Konsole) -> Reiter gesammelt nachziehen (schreibt nur bei Änderungen)
+                // new/removed games (e.g. first ROM of a console) -> update the tabs in one go (writes only on changes)
                 var tabTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
                 tabTimer.Tick += (s, e) => { tabTimer.Stop(); Try("Tabs (refresh)", () => Tabs.Sync()); };
                 Action poke = () => Application.Current.Dispatcher.BeginInvoke(new Action(() => { tabTimer.Stop(); tabTimer.Start(); }));
@@ -179,7 +179,7 @@ namespace ConsoleHub
             Try("Data check", () =>
             {
                 Audit = new LibraryAudit(PlayniteApi, Report);
-                // nach dem Start in Ruhe: Plattformen/Quellen korrigieren, fehlende Metadaten ergänzen (idempotent)
+                // after startup, calmly: correct platforms/sources, add missing metadata (idempotent)
                 var steamData = new SteamEnricher(PlayniteApi, Report, GetPluginUserDataPath());
                 var tc = new TrailerCompressor(PlayniteApi, Report, GetPluginUserDataPath());
                 var covers = new CoverFinder(PlayniteApi, Report);
@@ -196,8 +196,8 @@ namespace ConsoleHub
                 achWatcher = new AchievementWatcher(localAch);
                 Stats.Init(PlayniteApi, Report);
                 var none = stopCts.Token;   // R7: long steps stop when Playnite exits
-                // Komplette Anreicherung nacheinander (nie doppelt gleichzeitig): Datenprüfung/IGDB -> libretro-Cover ->
-                // Steam-Daten/Cover/Logo/Trailer + YouTube-Trailer -> Trailer verkleinern -> Erfolge/Spieldauer -> Update-Scanner
+                // full enrichment one after another (never twice at once): data check/IGDB -> libretro covers ->
+                // Steam data/cover/logo/trailer + YouTube trailer -> shrink trailers -> achievements/play time -> update scanner
                 Action pipeline = null;
                 pipeline = () =>
                 {
@@ -208,17 +208,17 @@ namespace ConsoleHub
                         do
                         {
                             enrichAgain = false;
-                            // schnelle Prüfungen zuerst (laufen während des Startbildschirms) ...
+                            // quick checks first (run during the boot screen) ...
                             Step(L.T("Looking for recompilations"), "Recompilations", recomps.Sync);
                             Step(L.T("Checking library"), "Duplicates", () => dupes.Run());
                             Step(L.T("Checking library"), "Lists", Library.RefreshTags);
                             Step(L.T("New games: adding data"), "Data check (run)", () => Audit.Run(false));
-                            Step(L.T("Looking for covers"), "Cover (libretro)", () => covers.Run());
-                            Step(L.T("Logos and backgrounds"), "SteamGridDB", () => sgdb.Run(none));
+                            BootReady = true;   // N6: everything below runs behind the main menu (was ~20 s of boot screen)
                             Step(L.T("Reading achievements"), "Local achievements", () => localAch.Run());
                             Step(L.T("Reading achievements"), "Preload achievements", AchievementCenter.Warm);   // 4.0 (P01)
-                            BootReady = true;
-                            // ... dann die langen im Hintergrund
+                            Step(L.T("Looking for covers"), "Cover (libretro)", () => covers.Run());   // N6: network lookups, no longer hold the boot screen
+                            Step(L.T("Logos and backgrounds"), "SteamGridDB", () => sgdb.Run(none));
+                            // ... then the long ones in the background
                             Step(L.T("Steam data"), "Steam data (run)", () => steamData.Run(none));
                             Step("Trailer", "Image trailers", () => slides.Run());
                             Step("Trailer", "Trailers (run)", () => tc.Run(none));
@@ -229,7 +229,7 @@ namespace ConsoleHub
                             Phase = null;
                             lastRun = DateTime.Now;
                         } while (enrichAgain && !stopCts.IsCancellationRequested);
-                        // offene Duplikat-Fragen, sobald der Hub vorne ist und kein Spiel läuft
+                        // open duplicate questions, as soon as the hub is in front and no game is running
                         if (dupes.PendingCount > 0)
                             Application.Current?.Dispatcher?.BeginInvoke(new Action(() => { if (runningGames == 0 && !HubOverlay.IsOpen && HubForeground()) dupes.AskNext(); }));
                     }
@@ -240,17 +240,17 @@ namespace ConsoleHub
                 Pipeline = () => System.Threading.Tasks.Task.Run(pipeline);
                 HubPanels.RunPipeline = Pipeline;
                 HubPanels.LastRun = () => lastRun == DateTime.MinValue ? L.T("not yet") : lastRun.ToString("dd.MM. HH:mm");
-                // sofort beim Start (der Startbildschirm wartet auf die schnellen Prüfungen)
+                // immediately at startup (the boot screen waits for the quick checks)
                 if (fresh) afterSetup.Add(() => System.Threading.Tasks.Task.Run(pipeline));   // fresh install: the boot screen after the setup waits for it (BootReady)
                 else System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ => pipeline());
                 System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Try("Lists (startup)", Library.RefreshTags));
-                // neue Spiele: 2 Minuten nach dem letzten Hinzufügen automatisch alles ergänzen (Cover, Daten, Trailer, ...)
+                // new games: 2 minutes after the last addition, complete everything automatically (covers, data, trailers, ...)
                 newGamesTimer = new System.Threading.Timer(_ => pipeline(), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
                 PlayniteApi.Database.Games.ItemCollectionChanged += (s, e) =>
                 {
                     if (e.AddedItems != null && e.AddedItems.Count > 0) newGamesTimer.Change(TimeSpan.FromMinutes(2), System.Threading.Timeout.InfiniteTimeSpan);
                 };
-                // einmal täglich erneut (Updates, Erfolge)
+                // once a day again (updates, achievements)
                 dailyTimer = new System.Threading.Timer(_ => pipeline(), null, TimeSpan.FromHours(24), TimeSpan.FromHours(24));
             });
             if (fresh) Setup.AfterFirstSetup = () => { Report.Line("First setup done: running the startup work now"); foreach (var a in afterSetup) a(); };
@@ -275,7 +275,7 @@ namespace ConsoleHub
                 KeyboardNav.Blocked = () => runningGames > 0 || menu.IsOpen;   // 4.0 S3R/R1
                 KeyboardNav.Start();
                 HubOverlay.AfterFocusRestored = () => { if (runningGames == 0) ShelfControl.Current?.FocusSoon(); };
-                // Wächter: hängende Eingabe-Umleitung oder ein hängendes Hub-Fenster lösen (Ursache für "nichts reagiert")
+                // watchdog: release a stuck input redirect or a stuck hub window (cause of "nothing reacts")
                 var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 guard.Tick += (s, e) =>
                 {
@@ -297,7 +297,7 @@ namespace ConsoleHub
                     }
                 };
                 guard.Start();
-                // 3.2: Diagnose-Kanal (nur mit Debug-Einstellung)
+                // 3.2: diagnostic channel (only with the Debug setting)
                 Diagnostics.Api = PlayniteApi; Diagnostics.Hub = OpenHub;
                 Diagnostics.Extra = () => new Dictionary<string, object>
                 {
@@ -312,8 +312,8 @@ namespace ConsoleHub
                 {
                     if (HubOverlay.IsOpen || menu.IsOpen) return;
                     if (MenuHeaderHook.MenuOpen) return;   // 4.0: Playnite's game menu is in front - its own Ⓑ closes it
-                    if (b == PadButton.B && (DateTime.Now - ShelfControl.UiClosedAt).TotalMilliseconds < 800) return;   // dieses Ⓑ hat Playnite schon zum Schliessen der Details benutzt
-                    HubOverlay.LastPadInput = DateTime.Now;   // Playnite schickt dieselbe Taste als Tastendruck hinterher (Echo ignorieren)
+                    if (b == PadButton.B && (DateTime.Now - ShelfControl.UiClosedAt).TotalMilliseconds < 800) return;   // Playnite already used this Ⓑ to close the details
+                    HubOverlay.LastPadInput = DateTime.Now;   // Playnite sends the same button as a key press afterwards (ignore the echo)
                     if (b == PadButton.LB) Library.CycleList(-1);
                     else if (b == PadButton.RB) Library.CycleList(1);
                     else if (b == PadButton.B) { HubSound.Play("back", 0.3); Worlds.Back(); }
@@ -323,24 +323,25 @@ namespace ConsoleHub
                 {
                     if (HubOverlay.IsOpen || menu.IsOpen) return;
                     if (b == PadButton.A && !FavButtonControl.ActivateFocused()) ExtrasControl.ActivateFocused();   // 4.0: heart button first
-                    // Ⓑ bei offenem Feld: Playnite schliesst dieselbe Taste ohnehin die Details (nicht abfangbar) -> Feld schliesst mit; Feld zu = Chip erneut mit Ⓐ
+                    // Ⓑ with an open field: Playnite closes the details with the same button anyway (cannot be intercepted) -> field closes too; field closed = chip again with Ⓐ
                 }));
-                pad.GuidePressed += () => Application.Current.Dispatcher.BeginInvoke(new Action(() => ToggleMenu()));   // 3.2: Xbox-Taste = Schnellmenü, auch im Hauptmenü (schliesst es nicht)
+                pad.GuidePressed += () => Application.Current.Dispatcher.BeginInvoke(new Action(() => ToggleMenu()));   // 3.2: Xbox button = quick menu, also in the main menu (does not close it)
                 pad.GuideHeld += () => Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (menu.IsOpen) menu.Close(false);
                     HubOverlay.Ask(L.T("Sleep mode"), L.T("Put the PC into sleep mode? A running game will continue after waking up."), L.T("Sleep now"), () => Sleep(), L.T("Cancel"));
                 }));
             });
-            // 3.2 (R1): Startbildschirm erst NACH dem Controller-Aufbau, sonst gehoert die erste Oberflaeche nicht dem Hub
+            // 3.2 (R1): boot screen only AFTER the controller setup, otherwise the first surface does not belong to the hub
             if (PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Fullscreen)
             {
-                // 3.0: Startbildschirm -> Hauptmenü (3D-Bühne)
+                // 3.0: boot screen -> main menu (3D stage)
                 // P2: a fresh install gets the first-boot setup instead of the main menu (once)
                 Action boot = () =>
                 {
-                    if (HubSettings.Current.BootAnimation) Try("Start animation", () => BootIntro.Play(() => Phase, () => BootReady, () => Worlds.ShowMainMenu()));
-                    else { var mt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; mt.Tick += (s, e) => { mt.Stop(); Worlds.ShowMainMenu(); }; mt.Start(); }
+                    Try("FPS overlay", FpsOverlay.Apply);
+                    if (HubSettings.Current.BootAnimation) Try("Start animation", () => BootIntro.Play(() => Phase, () => BootReady, () => Worlds.ShowStart()));
+                    else { var mt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; mt.Tick += (s, e) => { mt.Stop(); Worlds.ShowStart(); }; mt.Start(); }
                 };
                 // P2 (owner 2026-11-29): a fresh install starts with the setup, BEFORE Lumen's boot screen; the boot screen then
                 // runs the held-back startup work with the answers (BootReady waits for it) and hands over to the main menu.
@@ -355,11 +356,17 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Aktueller Schritt der Hintergrund-Prüfungen (Startbildschirm, Zustand).</summary>
+        /// <summary>Current step of the background checks (boot screen, state).</summary>
         internal static volatile string Phase;
         internal static volatile bool BootReady;
 
-        private void Step(string phase, string what, Action a) { if (stopCts.IsCancellationRequested) return; Phase = phase + " …"; Try(what, a); }
+        private void Step(string phase, string what, Action a)
+        {
+            if (stopCts.IsCancellationRequested) return;
+            Phase = phase + " …";
+            var sw = System.Diagnostics.Stopwatch.StartNew(); Try(what, a);
+            if (sw.ElapsedMilliseconds > 500 || !BootReady) Report.Line($"Step {what}: {sw.ElapsedMilliseconds} ms");   // N6: startup timeline
+        }
 
         private void Try(string what, Action a)
         {
@@ -371,9 +378,12 @@ namespace ConsoleHub
         {
             try
             {
+                // N11: ignore a second toggle within 400 ms (Guide/combo pressed again during the open/close fade flickered the menu)
+                if ((DateTime.Now - lastToggle).TotalMilliseconds < 400) return;
+                lastToggle = DateTime.Now;
                 if (menu.IsOpen) { menu.Close(true); return; }
-                // Spiel merken, das gerade vorne ist (wird angehalten, solange das Menü offen ist)
-                // 3.2: nur das von Playnite gestartete Spiel anhalten, nie "was gerade vorne ist" (Explorer, Task-Manager ...)
+                // remember the game that is in front right now (paused while the menu is open)
+                // 3.2: pause only the game started by Playnite, never "whatever is in front" (Explorer, Task Manager ...)
                 pausePid = runningGames > 0 ? runningPid : 0;
                 pad.MenuActive = true;
                 menu.Open();
@@ -386,7 +396,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---------------- Spiele/Apps ----------------
+        // ---------------- Games/apps ----------------
         public override IEnumerable<PlayController> GetPlayActions(GetPlayActionsArgs args)
         {
             var def = Apps.ForGame(args.Game);
@@ -397,7 +407,7 @@ namespace ConsoleHub
         {
             try
             {
-                // 3.2 Testmodus (Debug): niemals ein Spiel starten - der Test zählt nur, wie oft Playnite es versucht hat
+                // 3.2 test mode (Debug): never start a game - the test only counts how often Playnite tried
                 if (Diagnostics.Enabled) { Diagnostics.BlockedStarts++; args.CancelStartup = true; Report.Line("Test mode: game launch blocked: " + args.Game?.Name); return; }
                 if (Duplicates.Current != null && Duplicates.Current.OnStarting(args.Game)) { args.CancelStartup = true; return; }
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShelfControl.Current?.PulseSelected()));
@@ -411,7 +421,7 @@ namespace ConsoleHub
 
         public override void OnGameSelected(OnGameSelectedEventArgs args)
         {
-            // 3.2: "Akzentfarbe aus dem Cover" entfernt (Entscheidung des Nutzers)
+            // 3.2: "accent colour from the cover" removed (user decision)
         }
 
         public override void OnGameStarted(OnGameStartedEventArgs args)
@@ -433,7 +443,9 @@ namespace ConsoleHub
             sleepGuard?.GameStopped();
             if (runningGames == 0) MusicPlayer.Current?.SetGameRunning(false);
             Report.Line($"Game ended: {args.Game?.Name} after {args.ElapsedSeconds}s");
-            // 3.2: jeder Schritt einzeln - ein Fehler darf das Zurückstellen von Anzeige/Energieplan nicht verhindern
+            // N11: the quick menu must not stay open (topmost, with "Quit game"/"Resume" rows) after the game has gone
+            if (runningGames == 0) Application.Current?.Dispatcher?.BeginInvoke(new Action(() => { try { if (menu?.IsOpen == true) menu.Close(false); } catch { } }));
+            // 3.2: each step on its own - an error must not prevent restoring display/power plan
             void Each(string what, Action a) { try { a(); } catch (Exception e) { Report.Line($"Game end ({what}): {e.Message}"); } }
             Each("Pause", GamePause.Resume);
             Each("Game settings", GameSettings.Revert);
@@ -519,7 +531,7 @@ namespace ConsoleHub
             if (g != null) PlayniteApi.StartGame(g.Id);
         }
 
-        // Discord-Standardtastenkürzel: Strg+Umschalt+M (Mikro), Strg+Umschalt+D (Ton)
+        // Discord default shortcuts: Ctrl+Shift+M (mic), Ctrl+Shift+D (sound)
         public void DiscordToggleMute() => Native.Keys(Native.VK_CONTROL, Native.VK_SHIFT, (ushort)'M');
         public void DiscordToggleDeafen() => Native.Keys(Native.VK_CONTROL, Native.VK_SHIFT, (ushort)'D');
 
@@ -532,15 +544,29 @@ namespace ConsoleHub
         public void SwitchToDesktopMode() => PlayniteApi.MainView.ToggleFullscreenView();
 
         private int pausePid;
+        private DateTime lastToggle = DateTime.MinValue;
+        private readonly object pauseGate = new object();
+        private System.Threading.Tasks.Task pauseChain = System.Threading.Tasks.Task.FromResult(0);
 
-        /// <summary>Spiel einfrieren, solange Schnellmenü oder ein Hub-Fenster darüber offen ist; sonst fortsetzen.</summary>
+        /// <summary>Freeze the game while the quick menu or a hub window is open above it; otherwise resume.</summary>
         private void UpdatePause()
         {
             try
             {
                 var want = runningGames > 0 && HubSettings.Current.PauseOnMenu && (menu?.IsOpen == true || HubOverlay.IsOpen) && pausePid > 0;
-                if (want && !GamePause.Active) GamePause.Pause(pausePid);
-                else if (!want && GamePause.Active) GamePause.Resume();
+                var pid = pausePid;
+                // N11: suspend/resume off the UI thread (the WMI process-tree query took up to ~1 s and froze the menu's slide-in);
+                // chained so pause and resume always run in the order they were asked for
+                lock (pauseGate)
+                    pauseChain = pauseChain.ContinueWith(_ =>
+                    {
+                        try
+                        {
+                            if (want && !GamePause.Active) GamePause.Pause(pid);
+                            else if (!want && GamePause.Active) GamePause.Resume();
+                        }
+                        catch (Exception e) { Report.Line("Pause game: " + e.Message); }
+                    });
             }
             catch (Exception e) { Report.Line("Pause game: " + e.Message); }
         }
@@ -600,17 +626,17 @@ namespace ConsoleHub
             });
         }
 
-        /// <summary>Hub (Playnite-Vollbild) ist vorne und keine Detailansicht offen.</summary>
+        /// <summary>Hub (Playnite fullscreen) is in front and no details view is open.</summary>
         private bool HubForeground() => HubForeground(false);
 
-        /// <param name="detailsOnly">true = die Details-Ansicht muss OFFEN sein (statt geschlossen)</param>
+        /// <param name="detailsOnly">true = the details view must be OPEN (instead of closed)</param>
         private bool HubForeground(bool detailsOnly)
         {
             try
             {
                 if (PlayniteApi.ApplicationInfo.Mode != ApplicationMode.Fullscreen) return false;
                 if (Native.ForegroundPid() != Process.GetCurrentProcess().Id) return false;
-                // Playnites Menüs (Hauptmenü, Spielmenü, Suche …) sind eigene Fenster -> nur, wenn das Hauptfenster vorne ist
+                // Playnite's menus (main menu, game menu, search ...) are their own windows -> only when the main window is in front
                 if (mainHwnd == IntPtr.Zero || mainVm == null)
                     Application.Current?.Dispatcher.Invoke(() => { var w = HubOverlay.PlayniteWindow(); if (w != null) { mainVm = w.DataContext; mainHwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle; } });
                 if (Native.GetForegroundWindow() != mainHwnd) return false;
@@ -630,12 +656,12 @@ namespace ConsoleHub
         public void Restart() => Process.Start(new ProcessStartInfo("shutdown", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false });
         public void Shutdown() => Process.Start(new ProcessStartInfo("shutdown", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
 
-        // ---------------- URI-Befehle (playnite://consolehub/...) ----------------
+        // ---------------- URI commands (playnite://consolehub/...) ----------------
         private void OnUri(PlayniteUriEventArgs args)
         {
             var cmd = args.Arguments != null && args.Arguments.Length > 0 ? args.Arguments[0].ToLowerInvariant() : "";
             Report.Line("URI command: " + cmd);
-            // 3.2: Befehle, die Daten aendern oder nur zum Testen gedacht sind, laufen nur im Testmodus (Debug) - nie ueber einen fremden playnite://-Link
+            // 3.2: commands that change data or are meant only for testing run only in test mode (Debug) - never via a foreign playnite:// link
             if (!Diagnostics.Enabled && (cmd == "localscan" || cmd == "restorestats" || cmd == "remove" || cmd == "removedupe" || cmd == "auditapply" ||
                 (cmd == "hub" && args.Arguments.Length > 1 && args.Arguments[1].ToLowerInvariant() == "pncmd")))
             { Report.Line("URI command only allowed in test mode: " + cmd); return; }
@@ -693,7 +719,7 @@ namespace ConsoleHub
                             case "next": Library.CycleList(1); break;
                             case "pncmd":
                                 {
-                                    // Test: Playnite-Befehl der Vollbildansicht ausführen (z. B. OpenMainMenuCommand)
+                                    // Test: run a Playnite command of the fullscreen view (e.g. OpenMainMenuCommand)
                                     var vm = HubOverlay.PlayniteWindow()?.DataContext;
                                     var pc = vm?.GetType().GetProperty(args.Arguments.Length > 2 ? args.Arguments[2] : "")?.GetValue(vm) as System.Windows.Input.ICommand;
                                     if (pc != null && pc.CanExecute(null)) pc.Execute(null);
@@ -707,7 +733,7 @@ namespace ConsoleHub
                             case "close": HubOverlay.Close(); break;
                             case "dupes": Duplicates.Current?.AskNext(); break;
                             case "toast": Toast.Info("Test", L.T("Notification works")); break;
-                            case "statsyear": Stats.Open(2); break;
+                            case "statsyear": Stats.Open(3); break;
                             case "pad":
                                 foreach (var ch in args.Arguments.Length > 2 ? args.Arguments[2] : "")
                                 {
@@ -726,7 +752,7 @@ namespace ConsoleHub
                 case "run": Pipeline(); break;
                 case "auditapply": System.Threading.Tasks.Task.Run(() => Audit?.Run(false)); break;
                 case "removedupe":
-                    // removedupe/<entfernen>/<behalten>: nur wenn beide auf dieselbe Datei zeigen und der zu entfernende keine Spielzeit hat
+                    // removedupe/<remove>/<keep>: only if both point to the same file and the one to remove has no play time
                     if (args.Arguments.Length > 2 && Guid.TryParse(args.Arguments[1], out var drop) && Guid.TryParse(args.Arguments[2], out var keep))
                     {
                         var d = PlayniteApi.Database.Games[drop]; var k = PlayniteApi.Database.Games[keep];

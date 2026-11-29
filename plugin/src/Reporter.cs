@@ -19,6 +19,8 @@ namespace ConsoleHub
     {
         private readonly string dir;
         private readonly object sync = new object();
+        private const long MaxBytes = 2 * 1024 * 1024;
+        private int lines;
         public Reporter(string dataDir)
         {
             dir = dataDir;
@@ -34,9 +36,17 @@ namespace ConsoleHub
             {
                 try
                 {
-                    var fi = new FileInfo(LogFile);
-                    // 4.0 S5h: rotate instead of delete - the previous 2 MB stay in konsolenhub.1.log
-                    if (fi.Exists && fi.Length > 2 * 1024 * 1024) { File.Copy(LogFile, Path.Combine(dir, "konsolenhub.1.log"), true); fi.Delete(); }
+                    // size cap: 2 MB per file, two old files kept (konsolenhub.1.log / .2.log) = max ~6 MB; the size is checked every 100 lines only
+                    if (lines++ % 100 == 0)
+                    {
+                        var fi = new FileInfo(LogFile);
+                        if (fi.Exists && fi.Length > MaxBytes)
+                        {
+                            string Old(int n) => Path.Combine(dir, $"konsolenhub.{n}.log");
+                            if (File.Exists(Old(1))) File.Copy(Old(1), Old(2), true);
+                            File.Copy(LogFile, Old(1), true); fi.Delete();
+                        }
+                    }
                     File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine);
                 }
                 catch { }
@@ -44,7 +54,7 @@ namespace ConsoleHub
             ConsoleHubPlugin.Log.Info(msg);
         }
 
-        /// <summary>Schreibt einen kompletten Status (Emulatoren, Scanner, emulierte Spiele) als Textdatei.</summary>
+        /// <summary>Writes a full status (emulators, scanners, emulated games) as a text file.</summary>
         public void Snapshot(IPlayniteAPI api, EmulationConfig cfg)
         {
             var db = api.Database;

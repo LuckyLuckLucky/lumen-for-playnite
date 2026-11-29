@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>Klänge des Hubs (assets\*.wav). Eigene Wechsel-Klänge je Konsole: C:\Emulation\Musik\&lt;Konsole&gt;\_wechsel.wav</summary>
+    /// <summary>Sounds of the hub (assets\*.wav). Own switch sounds per console: C:\Emulation\Musik\&lt;console&gt;\_wechsel.wav</summary>
     internal static class HubSound
     {
         internal static string AssetDir;
@@ -65,7 +65,7 @@ namespace ConsoleHub
             if (string.IsNullOrEmpty(dbPath)) return null;
             try { var f = Api.Database.GetFullFilePath(dbPath); return File.Exists(f) ? f : null; } catch { return null; }
         }
-        /// <summary>Hintergrund nur, wenn er im Querformat ist (manche Metadaten liefern Altersfreigabe-Bilder o. Ä.).</summary>
+        /// <summary>Background only if it is landscape (some metadata supplies age-rating images or similar).</summary>
         public static string Background(Game g)
         {
             var f = Full(g.BackgroundImage);
@@ -97,8 +97,8 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// B1 – "Big Art"-Ansicht (rechter Stick drücken): Hintergrundbild vollflächig, Logo, Kerninfos, Trailer läuft.
-    /// ◀ ▶ blättert durch die aktuelle Liste, Ⓐ spielt, Ⓨ Ton an/aus, Ⓑ zurück.
+    /// B1 – "Big Art" view (press right stick): full-screen background image, logo, key info, trailer plays.
+    /// ◀ ▶ pages through the current list, Ⓐ plays, Ⓨ sound on/off, Ⓑ back.
     /// </summary>
     internal static class BigArt
     {
@@ -227,7 +227,7 @@ namespace ConsoleHub
         private static void Closed() { videoDelay?.Stop(); StopVideo(); root = null; }
     }
 
-    /// <summary>B3 – Bildschirmschoner/Attract-Mode: nach Leerlauf laufen Trailer und Hintergründe; jede Taste beendet.</summary>
+    /// <summary>B3 – Screensaver/attract mode: after idle time trailers and backgrounds play; any button ends it.</summary>
     internal static class Screensaver
     {
         [StructLayout(LayoutKind.Sequential)] private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
@@ -245,7 +245,7 @@ namespace ConsoleHub
         public static void Start(IPlayniteAPI api_, Func<bool> allowed_, Func<DateTime> padInput_)
         {
             api = api_; allowed = allowed_; padInput = padInput_;
-            // Eingaben in den Hub-Fenstern (Tastatur, Maus mit echter Bewegung) – Windows' Leerlaufzeit ist hier unzuverlässig
+            // input in the hub windows (keyboard, mouse with real movement) – Windows' idle time is unreliable here
             System.Windows.Input.KeyEventHandler key = (s, e) => uiInput = DateTime.Now;
             System.Windows.Input.MouseButtonEventHandler btn = (s, e) => uiInput = DateTime.Now;
             System.Windows.Input.MouseEventHandler move = (s, e) =>
@@ -274,6 +274,7 @@ namespace ConsoleHub
         public static void Show()
         {
             if (preparing || Active) return;
+            if (HubSettings.Current.ScreensaverStyle != 0) { ShowCalm(HubSettings.Current.ScreensaverStyle); return; }   // N3: no game pool needed
             preparing = true;
             System.Threading.Tasks.Task.Run(() =>
             {
@@ -310,7 +311,7 @@ namespace ConsoleHub
             root.Children.Add(sp);
             Active = true;
             HubOverlay.ShowContent(root, OverlayLayout.Full, _ => { HubOverlay.Close(); return true; }, Stop, null, 1.2, 0.6);
-            // zufällige Konsolenmusik aus den Musik-Ordnern
+            // random console music from the music folders
             try
             {
                 var dirs = Directory.GetDirectories(MusicPlayer.Root).Where(d => Directory.GetFiles(d).Any(x => new[] { ".mp3", ".m4a", ".aac", ".wma", ".wav", ".flac" }.Contains(Path.GetExtension(x).ToLowerInvariant()))).ToList();
@@ -319,8 +320,43 @@ namespace ConsoleHub
             catch { }
             next = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
             next.Tick += (s, e) => Next();
+            StartWatch();
+            MusicPlayer.Current?.SetVideoPlaying(false);
+            Next();
+        }
+
+        /// <summary>N3: screensaver styles 1 (clock only, drifting against burn-in) and 2 (black). No music, no artwork.</summary>
+        private static void ShowCalm(int style)
+        {
+            ConsoleHubPlugin.Log.Info($"Screensaver: start (style {style})");
+            root = new Grid { Background = Brushes.Black };
+            root.Unloaded += (s, e) => { if (Active) Stop(); };
+            var canvas = new Canvas(); root.Children.Add(canvas);
+            var sp = new StackPanel();
+            var clock = HubOverlay.T("", 120, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.Light);
+            var date = HubOverlay.T("", 26, HubOverlay.DimBrush);
+            sp.Children.Add(clock); sp.Children.Add(date);
+            if (style == 1) canvas.Children.Add(sp);
+            Action tick = () =>
+            {
+                var now = DateTime.Now; clock.Text = Tokens.Clock(now); date.Text = now.ToString("dddd, d MMMM", L.Culture);
+                var w = root.ActualWidth > 0 ? root.ActualWidth : 1920; var h = root.ActualHeight > 0 ? root.ActualHeight : 1080;
+                Canvas.SetLeft(sp, 120 + rnd.NextDouble() * Math.Max(0, w - 640)); Canvas.SetTop(sp, 120 + rnd.NextDouble() * Math.Max(0, h - 420));
+            };
+            root.Loaded += (s, e) => tick();
+            Active = true;
+            HubOverlay.ShowContent(root, OverlayLayout.Full, _ => { HubOverlay.Close(); return true; }, Stop, null, 1.2, 0.6);
+            MusicPlayer.Current?.SetVideoPlaying(true);   // music pauses like during a video
+            next = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            next.Tick += (s, e) => tick();
+            if (style == 1) next.Start();
+            StartWatch();
+        }
+
+        private static void StartWatch()
+        {
             watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-            // Bezugswerte erst nach dem Öffnen nehmen (das Nach-vorne-Holen des Fensters zählt sonst als Eingabe)
+            // take the reference values only after opening (bringing the window to the front would count as input)
             var armedAt = DateTime.Now.AddMilliseconds(1200); var armed = false;
             watch.Tick += (s, e) =>
             {
@@ -332,8 +368,6 @@ namespace ConsoleHub
                 }
             };
             watch.Start();
-            MusicPlayer.Current?.SetVideoPlaying(false);
-            Next();
         }
 
         private static void Next()
@@ -376,9 +410,9 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// B4 – Startbildschirm „Lumen“: Animation (assetsoot.mp4 + boot.wav) und gleichzeitig die schnellen Prüfungen
-    /// (neue Spiele, Duplikate, Listen, Daten, Cover, Logos, Erfolge). Er bleibt, bis diese fertig sind (mindestens die
-    /// Animation, höchstens 20 s); Trailer, Spieldauer und Updates laufen danach im Hintergrund weiter. Jede Taste überspringt.
+    /// B4 – Start screen "Lumen": animation (assets\boot.mp4 + boot.wav) and at the same time the quick checks
+    /// (new games, duplicates, lists, data, covers, logos, achievements). It stays until these are done (at least the
+    /// animation, at most 20 s); trailers, play time and updates continue in the background afterwards. Any button skips.
     /// </summary>
     internal static class BootIntro
     {
@@ -402,10 +436,7 @@ namespace ConsoleHub
             sp.Children.Add(mark.Root);
             sp.Children.Add(LumenLogo.Wordmark(54, TimeSpan.FromSeconds(1.0), true));
             var line = new TextBlock { Text = "", FontSize = 18, Foreground = HubOverlay.DimBrush, FontFamily = HubOverlay.Ui, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 12), Opacity = 0 };
-            var barHost = new Grid { Width = 260, Height = 2, Background = new SolidColorBrush(Tokens.White(0x1E)), Opacity = 0, ClipToBounds = true };
-            var bar = new Border { Width = 90, Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform(-90, 0) };
-            barHost.Children.Add(bar);
-            sp.Children.Add(line); sp.Children.Add(barHost);
+            sp.Children.Add(line);   // N9: the orbiting spark is the progress indicator (hairline bar no longer shown)
             g.Children.Add(sp);
 
             var started = DateTime.Now; var done = false;
@@ -421,8 +452,20 @@ namespace ConsoleHub
             halo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.2)) { BeginTime = TimeSpan.FromSeconds(0.8) });
             var t1 = TimeSpan.FromSeconds(1.6);
             line.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.5)) { BeginTime = t1 });
-            barHost.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.5)) { BeginTime = t1 });
-            ((TranslateTransform)bar.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-90, 260, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever, BeginTime = t1, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+            // N9: while the start checks run, the spark orbits the ring (one turn per 1.4 s); reduced motion = no orbit
+            var calm = HubSettings.Current.ReducedMotion;
+            if (!calm) mark.SparkSpin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromSeconds(1.3), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+            var scale = new ScaleTransform(1, 1); sp.RenderTransformOrigin = new Point(0.5, 0.45); sp.RenderTransform = scale;
+            // ready: the spark settles back into the gap, the mark grows a little and fades while the menu comes in
+            Action outro = () =>
+            {
+                var a = mark.SparkSpin.Angle; a = a - 360 * Math.Floor(a / 360);
+                mark.SparkSpin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(a, a < 1 ? 0 : 360, Tokens.Ms(320)) { EasingFunction = Tokens.EaseOut });
+                var grow = new DoubleAnimation(1, 1.06, Tokens.Ms(520)) { BeginTime = Tokens.Ms(200), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow); scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+                halo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, Tokens.Ms(450)) { BeginTime = Tokens.Ms(200) });
+                line.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, Tokens.Ms(250)));
+            };
 
             var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             g.Unloaded += (s, e) => tick.Stop();
@@ -434,7 +477,7 @@ namespace ConsoleHub
                 if (!string.IsNullOrEmpty(st) && line.Text != st) line.Text = st;
                 var age = (DateTime.Now - started).TotalSeconds;
                 var isReady = ready == null || ready();
-                if (age >= 2.4 && isReady) { line.Text = L.T("Ready"); tick.Stop(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; t.Tick += (o, x) => { t.Stop(); end(); }; t.Start(); }
+                if (age >= 2.1 && isReady) { line.Text = L.T("Ready"); tick.Stop(); outro(); var t = new DispatcherTimer { Interval = Tokens.Ms(380) }; t.Tick += (o, x) => { t.Stop(); end(); }; t.Start(); }
                 else if (age > 20) { tick.Stop(); end(); }
             };
             tick.Start();
@@ -464,13 +507,13 @@ namespace ConsoleHub
             Action end = () =>
             {
                 if (done) return; done = true;
-                // 3.2: scheitert das Hauptmenue, darf der Startbildschirm nicht festhaengen
+                // 3.2: if the main menu fails, the start screen must not hang
                 try { if (after != null) { after(); if (!Worlds.InMenu && !Setup.IsOpen) HubOverlay.Close(); } else HubOverlay.Close(); }   // R7: menu failed silently -> don't leave the boot screen up
                 catch (Exception ex) { ConsoleHubPlugin.Log.Error(ex, "Start screen -> main menu"); try { HubOverlay.Close(); } catch { } }
             };
             me.MediaEnded += (s, e) => { videoEnded = true; me.Pause(); };
             me.MediaFailed += (s, e) => videoEnded = true;
-            HubOverlay.ShowContent(g, OverlayLayout.Full, _ => true, null, null, 0.01, 0.8);   // 3.2: nicht ueberspringbar (verdeckt die Hintergrundpruefungen)
+            HubOverlay.ShowContent(g, OverlayLayout.Full, _ => true, null, null, 0.01, 0.8);   // 3.2: not skippable (covers the background checks)
             me.Play();
             HubSound.Play("boot", 0.45);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -487,8 +530,8 @@ namespace ConsoleHub
             tick.Tick += (s, e) =>
             {
                 if (done) { tick.Stop(); return; }
-                // Playnites Hauptfenster erscheint erst nach dem Start und legt sich sonst darüber
-                // Playnites Hauptfenster legt sich beim Start darüber -> Startbildschirm wieder nach vorne (nur innerhalb von Playnite)
+                // Playnite's main window only appears after startup and would otherwise cover it
+                // Playnite's main window covers it at startup -> start screen back to the front (only within Playnite)
                 if ((DateTime.Now - started).TotalSeconds < 4 && Native.GetForegroundWindow() != HubOverlay.Handle && Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id) HubOverlay.BringToFront();
                 var st = status?.Invoke();
                 if (!string.IsNullOrEmpty(st) && line.Text != st) line.Text = st;

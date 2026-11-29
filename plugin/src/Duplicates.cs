@@ -10,22 +10,22 @@ using System.Text.RegularExpressions;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Ersatz für DuplicateHider (2.0):
-    ///  - gleiches Spiel auf DERSELBEN Konsole (z. B. Steam + eigenständig) -> der Hub fragt, welcher Eintrag aus der Bibliothek soll
-    ///    (nur der Bibliothekseintrag, Dateien bleiben unangetastet)
-    ///  - gleiches Spiel auf VERSCHIEDENEN Konsolen -> ein sichtbarer Eintrag; beim Start Auswahl, welche Version gespielt wird
+    /// Replacement for DuplicateHider (2.0):
+    ///  - same game on the SAME console (e.g. Steam + standalone) -> the hub asks which entry should leave the library
+    ///    (library entry only, files stay untouched)
+    ///  - same game on DIFFERENT consoles -> one visible entry; on launch a choice of which version is played
     /// </summary>
     internal class Duplicates
     {
         public class Data
         {
-            public Dictionary<string, string> Decided = new Dictionary<string, string>();          // Gruppenschlüssel -> "keep"
-            public Dictionary<string, List<Guid>> Merged = new Dictionary<string, List<Guid>>();   // Hauptspiel -> alle Versionen
+            public Dictionary<string, string> Decided = new Dictionary<string, string>();          // group key -> "keep"
+            public Dictionary<string, List<Guid>> Merged = new Dictionary<string, List<Guid>>();   // main game -> all versions
         }
 
         private readonly IPlayniteAPI api; private readonly Reporter rep;
         private Data data;
-        /// <summary>Offene Frage: gleiche Konsole (Merge == null) oder 4.0: Zusammenführen-Vorschlag der Bibliothekspflege.</summary>
+        /// <summary>Open question: same console (Merge == null) or 4.0: merge proposal from the library maintenance.</summary>
         private class Ask { public List<Game> Games; public string Key; public Func<bool> Merge; public string Why; }
         private readonly Queue<Ask> pending = new Queue<Ask>();
         private Guid bypass;
@@ -45,7 +45,7 @@ namespace ConsoleHub
             return sb.ToString();
         }
 
-        /// <summary>Konsole, auf der dieser Eintrag tatsächlich läuft (PC-Spiele führen in Metadaten oft zusätzlich Konsolen).</summary>
+        /// <summary>Console this entry actually runs on (PC games often carry extra consoles in metadata).</summary>
         internal static string Console(Game g)
         {
             var emu = (g.GameActions?.Any(a => a.Type == GameActionType.Emulator) ?? false) || (g.Roms?.Count ?? 0) > 0;
@@ -55,7 +55,7 @@ namespace ConsoleHub
         }
         private static bool IsApp(Game g) => (g.Platforms?.Any(p => p.Name == "Apps") ?? false) || (g.GameId ?? "").StartsWith(Apps.GameIdPrefix);
 
-        /// <summary>Gruppen suchen; gleiche Konsole -> Rückfrage vormerken, verschiedene Konsolen -> zusammenführen.</summary>
+        /// <summary>Find groups; same console -> queue a question, different consoles -> merge.</summary>
         public void Run()
         {
             try
@@ -65,15 +65,15 @@ namespace ConsoleHub
                 var merged = new Dictionary<string, List<Guid>>();
                 foreach (var gr in groups)
                 {
-                    // je Konsole: mehrere Einträge -> Frage
+                    // per console: several entries -> question
                     foreach (var same in gr.GroupBy(Console).Where(x => x.Count() > 1))
                     {
                         var key = "same:" + string.Join(",", same.Select(x => x.Id.ToString()).OrderBy(x => x));
                         bool known; lock (pending) known = data.Decided.ContainsKey(key); if (known || CoveredByMerge(same.Select(x => x.Id).ToList())) continue;
                         lock (pending) if (!pending.Any(p => p.Key == key)) pending.Enqueue(new Ask { Games = same.ToList(), Key = key });
                     }
-                    // verschiedene Konsolen -> ein Eintrag (je Konsole der beste)
-                    // nur installierte Versionen; gleiche Titel aus deutlich anderen Jahren sind meist verschiedene Spiele (z. B. Neuauflagen)
+                    // different consoles -> one entry (the best one per console)
+                    // only installed versions; same titles from clearly different years are mostly different games (e.g. re-releases)
                     var perConsole = gr.Where(g => g.IsInstalled).GroupBy(Console).Select(x => x.OrderByDescending(g => g.Playtime).First()).ToList();
                     if (perConsole.Count < 2) continue;
                     var years = perConsole.Where(g => g.ReleaseYear.HasValue).Select(g => g.ReleaseYear.Value).ToList();
@@ -81,7 +81,7 @@ namespace ConsoleHub
                     var main = perConsole.OrderByDescending(g => g.IsInstalled).ThenByDescending(g => g.Playtime).ThenBy(g => Console(g) == "PC" ? 0 : 1).First();
                     merged[main.Id.ToString()] = perConsole.Select(x => x.Id).ToList();
                 }
-                // Sichtbarkeit setzen: Hauptspiel sichtbar, weitere Versionen ausgeblendet; nicht mehr zusammengehörige wieder einblenden
+                // set visibility: main game visible, other versions hidden; show again those no longer belonging together
                 var hideNow = new HashSet<Guid>(merged.SelectMany(m => m.Value.Where(id => id.ToString() != m.Key)));
                 var hiddenBefore = new HashSet<Guid>(data.Merged.SelectMany(m => m.Value.Where(id => id.ToString() != m.Key)));
                 int changes = 0;
@@ -100,7 +100,7 @@ namespace ConsoleHub
 
         public int PendingCount => pending.Count;
 
-        /// <summary>Nächste offene Frage zeigen (nur wenn der Hub vorne ist und kein Spiel läuft).</summary>
+        /// <summary>Show the next open question (only when the hub is in front and no game is running).</summary>
         public void AskNext(Action after = null)
         {
             if (pending.Count == 0 || !HubSettings.Current.AskDuplicates) { after?.Invoke(); return; }
@@ -136,8 +136,8 @@ namespace ConsoleHub
 
         private static string MergeKey(Guid keep, Guid drop) => "merge:" + keep + ">" + drop;
 
-        /// <summary>4.0 (A9): die Bibliothekspflege entfernt nichts mehr selbst, sondern schlägt das Zusammenführen vor.
-        /// keep = alter Eintrag (Spielzeit/Cover bleiben), drop = neuer Eintrag derselben Datei. merge läuft erst nach Ⓐ.</summary>
+        /// <summary>4.0 (A9): the library maintenance no longer removes anything itself, but proposes merging.
+        /// keep = old entry (play time/cover stay), drop = new entry of the same file. The merge runs only after Ⓐ.</summary>
         /// <summary>4.0: decisions are written on the UI thread and read by the maintenance thread -> one lock (pending).</summary>
         private void Decide(string key, string value) { lock (pending) data.Decided[key] = value; Store.Save("duplikate.json", data); }
 
@@ -153,7 +153,7 @@ namespace ConsoleHub
             rep.Line($"Merge suggested (question open, nothing removed): '{keep.Name}' <- '{drop.Name}' ({why})");
         }
 
-        /// <summary>Gleiche-Konsole-Gruppe, für die schon ein Zusammenführen-Vorschlag existiert -> keine zweite Frage.</summary>
+        /// <summary>Same-console group for which a merge proposal already exists -> no second question.</summary>
         private bool CoveredByMerge(List<Guid> ids)
         {
             if (ids.Count != 2) return false;
@@ -199,7 +199,7 @@ namespace ConsoleHub
                 L.T($"“{keep.Name}” and “{drop.Name}” point to the same game ({ask.Why}). Game files stay where they are."));
         }
 
-        /// <summary>Beim Start eines zusammengeführten Spiels: Version wählen. true = Start abgebrochen (Auswahl läuft).</summary>
+        /// <summary>On launch of a merged game: choose version. true = launch cancelled (choice running).</summary>
         public bool OnStarting(Game g)
         {
             if (g == null) return false;
@@ -221,7 +221,7 @@ namespace ConsoleHub
             return true;
         }
 
-        /// <summary>Alle Versionen eines Spiels (für die Details).</summary>
+        /// <summary>All versions of a game (for the details).</summary>
         public List<Game> Versions(Guid id)
         {
             var e = data.Merged.FirstOrDefault(m => m.Key == id.ToString() || m.Value.Contains(id));

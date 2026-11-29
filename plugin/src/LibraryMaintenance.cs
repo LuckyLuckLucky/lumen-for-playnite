@@ -13,13 +13,13 @@ using System.Xml.Linq;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Pflegt die emulierten Spiele:
-    ///  1. führt alte Einträge (Datei fehlt) mit neu gescannten Einträgen derselben Datei zusammen
-    ///     -> Spielzeit, Cover, Erfolge bleiben, Duplikate verschwinden
-    ///  2. stellt sicher, dass jedes Spiel mit dem für seinen Ordner konfigurierten Emulator/Profil startet
-    ///  3. markiert Spiele ohne vorhandene Datei als "nicht installiert" (und wieder zurück)
-    ///  4. korrigiert Namen (Wii-U-Titel aus meta.xml, "Legend of Zelda, The" -> "The Legend of Zelda")
-    ///     und lädt bei Bedarf Cover/Hintergrund/Beschreibung über IGDB nach
+    /// Maintains the emulated games:
+    ///  1. merges old entries (file missing) with newly scanned entries of the same file
+    ///     -> play time, cover, achievements stay, duplicates disappear
+    ///  2. makes sure every game starts with the emulator/profile configured for its folder
+    ///  3. marks games without an existing file as "not installed" (and back again)
+    ///  4. corrects names (Wii U titles from meta.xml, "Legend of Zelda, The" -> "The Legend of Zelda")
+    ///     and reloads cover/background/description via IGDB when needed
     /// </summary>
     internal class LibraryMaintenance
     {
@@ -62,7 +62,7 @@ namespace ConsoleHub
             var needMeta = new List<Game>();
             var stale = entries.Where(e => !e.Exists).ToList();
 
-            // 1) Zusammenführen – 4.0 (A9): nur noch vorschlagen; ausgeführt wird erst nach Rückfrage im Duplikat-Dialog
+            // 1) Merge - 4.0 (A9): only propose; executed only after asking in the duplicate dialog
             foreach (var n in entries.Where(e => e.Exists && UnderRoot(e.Path)).ToList())
             {
                 var o = stale.FirstOrDefault(s => SameRom(s.Path, n.Path));
@@ -72,7 +72,7 @@ namespace ConsoleHub
                 Duplicates.Current?.SuggestMerge(o.Game, n.Game, L.T("same file ") + Path.GetFileName(n.Path), () => MergeNow(oid, nid));
             }
 
-            // 2) + 4) Emulator/Profil/Plattform/Name prüfen
+            // 2) + 4) check emulator/profile/platform/name
             foreach (var e in entries.Where(x => x.Exists && UnderRoot(x.Path)))
             {
                 var g = e.Game;
@@ -108,7 +108,7 @@ namespace ConsoleHub
                 if (string.IsNullOrEmpty(g.CoverImage) && !needMeta.Contains(g) && FirstMetaAttempt(g.Id)) needMeta.Add(g);
             }
 
-            // 3) Installationsstatus
+            // 3) install state
             foreach (var e in entries)
             {
                 if (e.Game.IsInstalled != e.Exists)
@@ -131,7 +131,7 @@ namespace ConsoleHub
             foreach (var g in needMeta) DownloadMetadata(g);
         }
 
-        /// <summary>Zusammenführen nach Rückfrage: alter Eintrag übernimmt Datei/Startbefehl des neuen, der neue wird entfernt.</summary>
+        /// <summary>Merge after asking: the old entry takes over the file/launch command of the new one, the new one is removed.</summary>
         private bool MergeNow(Guid oldId, Guid newId)
         {
             lock (runLock)
@@ -153,7 +153,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---------------- Hilfen ----------------
+        // ---------------- Helpers ----------------
 
         private string SafeExpand(Game g, string path)
         {
@@ -225,7 +225,7 @@ namespace ConsoleHub
         private bool IsArcade(Game g) =>
             g.PlatformIds != null && g.PlatformIds.Any(id => { var n = api.Database.Platforms[id]?.Name ?? ""; return n.IndexOf("Arcade", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("MAME", StringComparison.OrdinalIgnoreCase) >= 0; });
 
-        /// <summary>Liefert einen besseren Namen oder null.</summary>
+        /// <summary>Returns a better name or null.</summary>
         internal static string BetterName(string name, string romPath)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
@@ -243,13 +243,13 @@ namespace ConsoleHub
                         if (!string.IsNullOrWhiteSpace(ln))
                         {
                             ln = Regex.Replace(ln, @"\s+", " ").Trim();
-                            // "THE LEGEND OF ZELDA The Wind Waker HD" -> Großbuchstaben-Präfix glätten
+                            // "THE LEGEND OF ZELDA The Wind Waker HD" -> smooth capital-letter prefix
                             return Regex.Replace(ln, @"\b([A-Z]{2,})\b", m => m.Value.Length <= 3 && m.Value != "THE" ? m.Value : m.Value.Substring(0, 1) + m.Value.Substring(1).ToLowerInvariant());
                         }
                     }
                     catch { }
                 }
-                // Fallback: Ordnername ohne [..]-Tags
+                // fallback: folder name without [..] tags
                 var folder = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(romPath)) ?? "");
                 folder = Regex.Replace(folder, @"\s*\[[^\]]*\]", "").Trim();
                 if (!string.IsNullOrEmpty(folder)) return folder;
@@ -259,7 +259,7 @@ namespace ConsoleHub
             return null;
         }
 
-        /// <summary>Cover, Hintergrund, Beschreibung und Datum über das eingebaute IGDB-Plugin laden.</summary>
+        /// <summary>Load cover, background, description and date via the built-in IGDB plugin.</summary>
         public void DownloadMetadata(Game g)
         {
             try

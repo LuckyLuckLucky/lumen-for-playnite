@@ -18,10 +18,10 @@ using System.Windows.Media;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Update-Scanner für PC-Spiele: vergleicht den Stand deiner Spieldateien (neueste Programm-/Spieldatei im Spielordner)
-    /// mit den offiziellen Patch-Ankündigungen im Steam-Shop (öffentliche News-Schnittstelle, kein Konto).
-    /// Gibt es einen Patch, der neuer ist als deine Dateien, gilt das Spiel als "Update verfügbar".
-    /// Spiele der Steam-Bibliothek aktualisiert Steam selbst – die werden übersprungen.
+    /// Update scanner for PC games: compares the state of your game files (newest program/game file in the game folder)
+    /// with the official patch announcements in the Steam store (public news interface, no account).
+    /// If there is a patch newer than your files, the game counts as "update available".
+    /// Steam library games are updated by Steam itself - they are skipped.
     /// </summary>
     internal class UpdateScanner
     {
@@ -52,7 +52,7 @@ namespace ConsoleHub
 
         public static Info Get(Guid id) { lock (results) return results.TryGetValue(id, out var i) ? i : null; }
 
-        /// <summary>Nach einem Spielstart/Update erneut prüfen lassen.</summary>
+        /// <summary>Have it checked again after a game start/update.</summary>
         public static void Forget(Guid id) { lock (results) results.Remove(id); Changed?.Invoke(); }
 
         public void Run(CancellationToken stop)
@@ -70,8 +70,8 @@ namespace ConsoleHub
                 try
                 {
                     var appid = appids[g.Name];
-                    // 1) exakt: Build-Nummer der installierten Kopie (steam_emu.ini / OnlineFix.ini / build_id.txt / *.acf)
-                    //    gegen die aktuelle öffentliche Build-Nummer aus Steams Produktdaten (dieselbe Quelle wie SteamDB, über api.steamcmd.net)
+                    // 1) exact: build number of the installed copy (steam_emu.ini / OnlineFix.ini / build_id.txt / *.acf)
+                    //    against the current public build number from Steam's product data (same source as SteamDB, via api.steamcmd.net)
                     long latestBuild; DateTime latestTime;
                     Pics(appid, out latestBuild, out latestTime);
                     var installedBuild = InstalledBuild(g);
@@ -87,14 +87,14 @@ namespace ConsoleHub
                         continue;
                     }
                     if (installed == DateTime.MinValue) continue;
-                    // 2) sonst: Stand der Spieldateien gegen den Zeitpunkt des aktuellen Builds (nur, wenn der deutlich neuer ist)
+                    // 2) otherwise: state of the game files against the time of the current build (only if that is clearly newer)
                     if (latestTime != DateTime.MinValue && latestTime <= installed.AddDays(2)) continue;
                     Thread.Sleep(700);
                     var news = Get($"https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appids[g.Name]}&count=30&maxlength=1&feeds=steam_community_announcements");
                     var items = ((json.DeserializeObject(news) as Dictionary<string, object>)?["appnews"] as Dictionary<string, object>)?["newsitems"] as IEnumerable;
                     if (items == null) continue;
-                    // Steam markiert offizielle Patch-Notizen mit dem Tag "patchnotes" – wenn das Spiel das nutzt, nur diese zählen;
-                    // sonst Titel mit Patch-Wörtern (ohne Ankündigungen wie "now available", Sale, Trailer, Fortsetzungen)
+                    // Steam marks official patch notes with the tag "patchnotes" - if the game uses it, only those count;
+                    // otherwise titles with patch words (without announcements like "now available", sale, trailer, sequels)
                     var all = items.OfType<Dictionary<string, object>>()
                         .Select(x => new { title = x["title"] as string, url = x["url"] as string, date = Epoch(Convert.ToInt64(x["date"])),
                                            tagged = x.TryGetValue("tags", out var tg) && tg is IEnumerable te && te.OfType<string>().Contains("patchnotes") }).ToList();
@@ -109,7 +109,7 @@ namespace ConsoleHub
             }
             foreach (var kv in found) kv.Value.AppId = appids.TryGetValue(api.Database.Games[kv.Key]?.Name ?? "", out var aid) ? aid : null;
             Dictionary<Guid, Info> before; lock (results) { before = results; results = found; }
-            // E3: Benachrichtigung bei neuen Updates (nicht beim allerersten Lauf)
+            // E3: notification on new updates (not on the very first run)
             if (HubSettings.Current.UpdateNotifications && before.Count > 0)
                 foreach (var kv in found.Where(kv => !before.TryGetValue(kv.Key, out var old) || old.PatchDate < kv.Value.PatchDate))
                 {
@@ -123,7 +123,7 @@ namespace ConsoleHub
             Application.Current?.Dispatcher.BeginInvoke(new Action(() => Changed?.Invoke()));
         }
 
-        /// <summary>Aktuelle öffentliche Build-Nummer und deren Zeitpunkt (Steam-Produktdaten über api.steamcmd.net, 12 h zwischengespeichert).</summary>
+        /// <summary>Current public build number and its time (Steam product data via api.steamcmd.net, cached for 12 h).</summary>
         private void Pics(string appid, out long build, out DateTime time)
         {
             build = 0; time = DateTime.MinValue;
@@ -143,7 +143,7 @@ namespace ConsoleHub
             catch { }
         }
 
-        /// <summary>Build-Nummer der installierten Kopie, falls die Spieldateien sie mitführen (0 = unbekannt).</summary>
+        /// <summary>Build number of the installed copy, if the game files carry it (0 = unknown).</summary>
         private long InstalledBuild(Game g)
         {
             string dir = null;
@@ -170,7 +170,7 @@ namespace ConsoleHub
 
         public class Note { public string Title, Url, Text; public DateTime Date; }
 
-        /// <summary>E3: Patch-Notizen seit einem Datum (voller Text, BBCode entfernt).</summary>
+        /// <summary>E3: patch notes since a date (full text, BBCode removed).</summary>
         public static List<Note> PatchNotes(string appid, DateTime since)
         {
             var r = new List<Note>();
@@ -209,7 +209,7 @@ namespace ConsoleHub
             catch { return null; }
         }
 
-        /// <summary>Stand der installierten Version: neueste Programm-/Spieldatei (ohne Spielstände, Logs, Einstellungen).</summary>
+        /// <summary>State of the installed version: newest program/game file (without saves, logs, settings).</summary>
         private DateTime InstalledStamp(Game g)
         {
             string dir = null;
@@ -239,7 +239,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Theme-Element "ConsoleHub_UpdateBadge": kleine Pille "Update verfügbar" unter dem Spieltitel, sonst unsichtbar.</summary>
+    /// <summary>Theme element "ConsoleHub_UpdateBadge": small "update available" pill below the game title, otherwise invisible.</summary>
     public class UpdateBadgeControl : PluginUserControl
     {
         private readonly Border pill;

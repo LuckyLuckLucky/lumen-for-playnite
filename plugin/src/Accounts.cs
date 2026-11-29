@@ -5,8 +5,8 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Eigene Zugangsschlüssel für offizielle Schnittstellen (C:\Emulation\Konten.json). Alle Felder sind freiwillig –
-    /// fehlt ein Schlüssel, bleibt die zugehörige Funktion einfach aus. Wird nie verschickt, außer an den jeweiligen Dienst.
+    /// Own access keys for official interfaces (C:\Emulation\Konten.json). All fields are optional –
+    /// if a key is missing, the related feature simply stays off. Never sent anywhere except to the respective service.
     /// </summary>
     public class Accounts
     {

@@ -19,9 +19,9 @@ using System.Windows.Media.Imaging;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Theme-Element "ConsoleHub_Extras" in der Detail-Schublade: Reihe aus Chips (Trailer, Spieldauer, Erfolge, Mods, Links).
-    /// Ein Chip klappt darunter ein Feld auf. Daten: Trailer aus ExtraMetadata, Spieldauer (HowLongToBeat) und Erfolge
-    /// (SuccessStory) aus den lokal gespeicherten Daten dieser Erweiterungen – kein Konto, kein Login nötig.
+    /// Theme element "ConsoleHub_Extras" in the details drawer: row of chips (trailer, play time, achievements, mods, links).
+    /// A chip opens a panel below it. Data: trailer from ExtraMetadata, play time (HowLongToBeat) and achievements
+    /// (SuccessStory) from the locally stored data of these extensions – no account, no login needed.
     /// </summary>
     public class ExtrasControl : PluginUserControl
     {
@@ -38,7 +38,7 @@ namespace ConsoleHub
         private Game game;
         private string openKeyField;
         private string openKey { get { return openKeyField; } set { openKeyField = value; OpenPanelKey = value; } }
-        /// <summary>Nur Diagnose: welches Feld ist gerade aufgeklappt.</summary>
+        /// <summary>Diagnostics only: which panel is currently open.</summary>
         internal static volatile string OpenPanelKey;
         private readonly Dictionary<string, Button> chipByKey = new Dictionary<string, Button>();
 
@@ -46,7 +46,7 @@ namespace ConsoleHub
         internal static bool HasOpenPanel => Current != null && Current.openKey != null && Current.IsVisible;
         private DateTime lastToggle = DateTime.MinValue;
 
-        /// <summary>3.2 (N5c): Ⓐ auf dem Chip/Knopf im Feld, der gerade den Tastaturfokus hat. Playnite gibt Ⓐ nicht an eigene Knoepfe weiter -> Lumen loest es selbst aus.</summary>
+        /// <summary>3.2 (N5c): Ⓐ on the chip/button in the panel that currently has keyboard focus. Playnite does not pass Ⓐ on to custom buttons -> Lumen triggers it itself.</summary>
         internal static void ActivateFocused()
         {
             var c = Current; if (c == null || !c.IsVisible) return;
@@ -65,9 +65,9 @@ namespace ConsoleHub
             HookInput();
         }
 
-        // 4.0 (N5d): Ⓑ bei offenem Feld schließt nur das Feld. Playnite schickt Controller-Tasten als eigenes
-        // GameControllerInputEventArgs (KeyEventArgs) durch InputManager.ProcessInput an eine Bindung der Details-Ansicht
-        // (kein normales Tasten-/Routed-Event, s. BLOCKED.md). Vorher abfangen: InputManager.PreProcessInput.
+        // 4.0 (N5d): Ⓑ with an open panel closes only the panel. Playnite sends controller buttons as its own
+        // GameControllerInputEventArgs (KeyEventArgs) through InputManager.ProcessInput to a binding of the details view
+        // (no normal key/routed event, see BLOCKED.md). Intercept earlier: InputManager.PreProcessInput.
         private static bool preHooked;
         private static void HookInput()
         {
@@ -115,8 +115,8 @@ namespace ConsoleHub
             game = newContext;
             chips.Children.Clear(); chipByKey.Clear();
             if (game == null) { Visibility = Visibility.Collapsed; return; }
-            // 4.0 (P01): Datei-/JSON-Pruefungen (Trailer, Spieldauer, Erfolge, Anleitungssuche im Spielordner ...) im Hintergrund,
-            // Chips danach auf dem UI-Thread - das Oeffnen der Details wartet nicht mehr auf die Festplatte
+            // 4.0 (P01): file/JSON checks (trailer, play time, achievements, manual search in the game folder ...) in the background,
+            // chips afterwards on the UI thread - opening the details no longer waits for the disk
             var g = game; var gen = ++contextGen; var swCtx = System.Diagnostics.Stopwatch.StartNew();
             // 4.0 (S3.4/P01): keep the chip row's last height reserved while the chips load - switching Collapsed -> Visible
             // re-laid out the whole details drawer (incl. the HTML description) ~0.5 s after opening = one 150 ms frame
@@ -144,7 +144,7 @@ namespace ConsoleHub
                 catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Extras"); }
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (gen != contextGen || game == null || game.Id != g.Id) return;   // inzwischen anderes Spiel
+                    if (gen != contextGen || game == null || game.Id != g.Id) return;   // a different game in the meantime
                     var swUi = System.Diagnostics.Stopwatch.StartNew();
                     chips.Children.Clear(); chipByKey.Clear();
                     try { foreach (var c in list) Chip(c[0], c[1], c[2]); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Extras"); }
@@ -173,7 +173,7 @@ namespace ConsoleHub
             row.Children.Add(new TextBlock { Text = label, FontSize = 17, VerticalAlignment = VerticalAlignment.Center });
             var b = new Button { Template = chipTemplate, Content = row, Margin = new Thickness(0, 0, 12, 10), FocusVisualStyle = null, Cursor = Cursors.Hand };
             b.Click += (s, e) => Toggle(key);
-            // 3.2 (R7): Ⓐ kommt als Enter/Leertaste an; nicht auf das Click-Verhalten verlassen (im Test blieb Ⓐ auf einem Chip wirkungslos)
+            // 3.2 (R7): Ⓐ arrives as Enter/Space; do not rely on the click behaviour (in the test Ⓐ on a chip had no effect)
             b.PreviewKeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { e.Handled = true; Toggle(key); } };
             b.GotKeyboardFocus += (s, e) => b.BringIntoView();
             // 4.0 S3R/F6: dark ink on the focused light pill - set directly (Playnite's implicit TextBlock style beats inherited TextElement.Foreground)
@@ -187,7 +187,7 @@ namespace ConsoleHub
 
         private void Toggle(string key)
         {
-            // Ⓐ kann auf zwei Wegen ankommen (Taste von Playnite + Lumens eigener Pad-Weg) -> nur einmal ausfuehren
+            // Ⓐ can arrive by two paths (key from Playnite + Lumen's own pad path) -> execute only once
             if ((DateTime.Now - lastToggle).TotalMilliseconds < 350) return;
             lastToggle = DateTime.Now;
             switch (key)
@@ -289,7 +289,7 @@ namespace ConsoleHub
             return sp;
         }
 
-        // ---------- Spieldauer (HowLongToBeat-Daten) ----------
+        // ---------- Play time (HowLongToBeat data) ----------
         private static Dictionary<string, object> ReadJson(string pluginId, string sub, Game g)
         {
             try
@@ -362,7 +362,7 @@ namespace ConsoleHub
             return sp;
         }
 
-        // ---------- Erfolge (SuccessStory-Daten) ----------
+        // ---------- Achievements (SuccessStory data) ----------
         private class Ach { public string Name, Desc, Icon; public bool Unlocked; public DateTime When; public double Percent; }
 
         private static List<Ach> Achievements(Game g)
@@ -501,7 +501,7 @@ namespace ConsoleHub
         private static void Open(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
         private static void Start(string exe) { try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); } catch { } }
 
-        // ---------- Bausteine ----------
+        // ---------- Building blocks ----------
         private static UIElement Stat(string label, string value)
         {
             var sp = new StackPanel { Margin = new Thickness(0, 0, 12, 4) };
@@ -535,7 +535,7 @@ namespace ConsoleHub
             return Row(row, onClick);
         }
 
-        /// <summary>Fokussierbare Zeile (Controller: hoch/runter, A = auslösen).</summary>
+        /// <summary>Focusable row (controller: up/down, A = trigger).</summary>
         private static Button Row(UIElement content, System.Action onClick)
         {
             if (rowTemplate == null) rowTemplate = (ControlTemplate)XamlReader.Parse(RowXaml);

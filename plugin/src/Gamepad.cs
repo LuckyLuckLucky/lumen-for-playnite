@@ -7,14 +7,14 @@ namespace ConsoleHub
 {
     public enum PadButton { Up, Down, Left, Right, A, B, X, Y, LB, RB, Start, Back, LS, RS, Guide }
 
-    /// <summary>Was der Controller gerade steuert.</summary>
+    /// <summary>What the controller is currently controlling.</summary>
     public enum PadMode { None, Mouse, Tv }
 
     /// <summary>
-    /// Liest Xbox-/XInput-Controller (DualSense/Switch Pro über Steam Input/DS4Windows erscheinen ebenfalls als XInput).
-    ///  - View + Menü gedrückt halten (0,5 s) -> Quick-Menü, überall (auch im Spiel)
-    ///  - Im Quick-Menü: Tasten werden an das Menü weitergereicht (mit Wiederholung beim Halten)
-    ///  - In Browser/Discord: Controller als Maus (Mouse) bzw. als Fernbedienung (Tv)
+    /// Reads Xbox/XInput controllers (DualSense/Switch Pro via Steam Input/DS4Windows also appear as XInput).
+    ///  - hold View + Menu (0.5 s) -> quick menu, everywhere (also in-game)
+    ///  - In the quick menu: buttons are passed on to the menu (with repeat while held)
+    ///  - In browser/Discord: controller as mouse (Mouse) or as remote control (Tv)
     /// </summary>
     internal class Gamepad : IDisposable
     {
@@ -26,25 +26,25 @@ namespace ConsoleHub
         private readonly Dictionary<PadButton, DateTime> repeatAt = new Dictionary<PadButton, DateTime>();
         private double wheelAcc, hwheelAcc;
 
-        /// <summary>Wird auf dem Gamepad-Thread ausgelöst.</summary>
+        /// <summary>Raised on the gamepad thread.</summary>
         public event Action ComboPressed;
-        /// <summary>Menü-Eingaben (inkl. Wiederholung), nur wenn MenuActive.</summary>
+        /// <summary>Menu inputs (incl. repeat), only when MenuActive.</summary>
         public event Action<PadButton> MenuButton;
 
         public volatile bool MenuActive;
-        /// <summary>3.0: Hub-Tasten (LB/RB = Listen, B = zurück zur Welt-/Konsolenwahl), nur wenn der Hub vorne ist und kein Spiel läuft.</summary>
+        /// <summary>3.0: hub buttons (LB/RB = lists, B = back to world/console select), only when the hub is in front and no game is running.</summary>
         public event Action<PadButton> HubButton;
         public Func<bool> HubForeground = () => false;
-        /// <summary>3.2: Details-Ansicht von Playnite vorne (Hub-Fenster zu)? Dann leitet Lumen Ⓐ/Ⓑ selbst weiter (Ⓐ auf Chips, Ⓑ schliesst zuerst ein offenes Feld).</summary>
+        /// <summary>3.2: Playnite's details view in front (hub window closed)? Then Lumen forwards Ⓐ/Ⓑ itself (Ⓐ on chips, Ⓑ closes an open field first).</summary>
         public Func<bool> DetailsForeground = () => false;
         public event Action<PadButton> DetailsButton;
-        /// <summary>Guide-Taste: kurz = Quick-Menü, 1,5 s halten = Ruhemodus-Frage.</summary>
+        /// <summary>Guide button: short = quick menu, hold 1.5 s = sleep mode question.</summary>
         public event Action GuidePressed, GuideHeld;
-        /// <summary>Letzte Eingabe am Controller (für den Bildschirmschoner).</summary>
+        /// <summary>Last input on the controller (for the screensaver).</summary>
         public DateTime LastInput { get; private set; } = DateTime.Now;
         private DateTime guideSince = DateTime.MaxValue; private bool guideHeldFired;
         private const ushort GUIDE = 0x0400;
-        /// <summary>Liefert den Modus für den aktuellen Vordergrund-Prozess.</summary>
+        /// <summary>Returns the mode for the current foreground process.</summary>
         public Func<int, PadMode> ModeForProcess = pid => PadMode.None;
         public bool Connected { get; private set; }
 
@@ -91,7 +91,7 @@ namespace ConsoleHub
             while (running)
             {
                 try { Tick(); } catch { }
-                // ~120 Hz für flüssige Mausbewegung, sonst ~60 Hz
+                // ~120 Hz for smooth mouse movement, otherwise ~60 Hz
                 Thread.Sleep(lastMode == PadMode.Mouse ? 8 : 16);
             }
         }
@@ -113,7 +113,7 @@ namespace ConsoleHub
             if (buttons != prevRaw || Math.Abs((int)lx) > 9000 || Math.Abs((int)ly) > 9000 || Math.Abs((int)rx) > 9000 || Math.Abs((int)ry) > 9000) LastInput = DateTime.Now;
             prevRaw = buttons;
 
-            // ---- Guide-Taste (Xbox-Taste)
+            // ---- Guide button (Xbox button)
             if ((buttons & GUIDE) != 0)
             {
                 if (guideSince == DateTime.MaxValue) { guideSince = DateTime.Now; guideHeldFired = false; }
@@ -126,12 +126,12 @@ namespace ConsoleHub
             }
             buttons = (ushort)(buttons & ~GUIDE);
 
-            // linker Stick als Steuerkreuz (für Menü/TV-Modus)
+            // left stick as D-pad (for menu/TV mode)
             ushort stickDirs = 0;
             if (ly > 20000) stickDirs |= Native.DPAD_UP; else if (ly < -20000) stickDirs |= Native.DPAD_DOWN;
             if (lx > 20000) stickDirs |= Native.DPAD_RIGHT; else if (lx < -20000) stickDirs |= Native.DPAD_LEFT;
 
-            // ---- Kombination View + Menü halten -> Quick-Menü
+            // ---- hold View + Menu combination -> quick menu
             bool combo = (buttons & (Native.BACK | Native.START)) == (Native.BACK | Native.START);
             if (combo)
             {
@@ -157,7 +157,7 @@ namespace ConsoleHub
                 return;
             }
 
-            // ---- Hub-Tasten im Vollbild (LB/RB/RS)
+            // ---- Hub buttons in fullscreen (LB/RB/RS)
             if (lastMode == PadMode.None && !combo)
             {
                 bool hubPressed(ushort mask) => (buttons & mask) != 0 && (prev & mask) == 0;
@@ -171,7 +171,7 @@ namespace ConsoleHub
                 }
             }
 
-            // ---- Modus für Vordergrund-App
+            // ---- Mode for foreground app
             var fg = Native.ForegroundPid();
             if (fg != lastFgPid) { lastFgPid = fg; lastMode = ModeForProcess(fg); }
             if (combo) { prev = buttons; return; }
@@ -194,14 +194,14 @@ namespace ConsoleHub
             return Math.Sign(f) * (a - dead) / (1 - dead);
         }
 
-        /// <summary>Controller als Maus: L-Stick Zeiger, R-Stick scrollen, A Klick, X Rechtsklick, B zurück, Y Tastatur, LB/RB Tabs.</summary>
+        /// <summary>Controller as mouse: L stick pointer, R stick scroll, A click, X right-click, B back, Y keyboard, LB/RB tabs.</summary>
         private void MouseMode(ushort b, short lx, short ly, short rx, short ry)
         {
             double ax = Axis(lx), ay = Axis(ly);
             if (ax != 0 || ay != 0)
             {
                 var mag = Math.Min(1, Math.Sqrt(ax * ax + ay * ay));
-                var speed = 2 + 30 * mag * mag;   // feinfühlig bei kleinem Ausschlag, schnell bei vollem
+                var speed = 2 + 30 * mag * mag;   // fine control at small deflection, fast at full
                 Native.Mouse(Native.MOUSE_MOVE, (int)Math.Round(ax / Math.Max(mag, 0.001) * speed * mag), (int)Math.Round(-ay / Math.Max(mag, 0.001) * speed * mag));
             }
             double sy = Axis(ry, 0.22), sx = Axis(rx, 0.22);
@@ -223,7 +223,7 @@ namespace ConsoleHub
             if (Pressed(b, Native.DPAD_RIGHT)) Native.Keys(Native.VK_RIGHT);
         }
 
-        /// <summary>Controller als Fernbedienung (z. B. YouTube TV): Pfeile, A = OK, B = zurück, Y = Tastatur.</summary>
+        /// <summary>Controller as remote (e.g. YouTube TV): arrows, A = OK, B = back, Y = keyboard.</summary>
         private void TvMode(ushort b)
         {
             void Rep(ushort mask, ushort vk, PadButton key)
@@ -241,7 +241,7 @@ namespace ConsoleHub
 
         public void ResetMode() { lastFgPid = 0; }
 
-        /// <summary>Akkustand des ersten Controllers: 0 leer, 1 niedrig, 2 mittel, 3 voll; -1 = kabelgebunden/unbekannt; null = keiner.</summary>
+        /// <summary>Battery level of the first controller: 0 empty, 1 low, 2 medium, 3 full; -1 = wired/unknown; null = none.</summary>
         public static int? Battery(out bool wired)
         {
             wired = false;
@@ -249,8 +249,8 @@ namespace ConsoleHub
             {
                 if (!Native.GetPad(i, out _)) continue;
                 if (Native.XInputGetBatteryInformation(i, 0, out var b) != 0) return -1;
-                if (b.BatteryType == 1) { wired = true; return -1; }       // BATTERY_TYPE_WIRED (auch viele Funk-Empfänger melden sich so)
-                if (b.BatteryType == 0) return -1;                          // DISCONNECTED/unbekannt
+                if (b.BatteryType == 1) { wired = true; return -1; }       // BATTERY_TYPE_WIRED (many wireless receivers report this too)
+                if (b.BatteryType == 0) return -1;                          // DISCONNECTED/unknown
                 return b.BatteryLevel;
             }
             return null;

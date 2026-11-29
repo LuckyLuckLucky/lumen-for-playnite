@@ -18,9 +18,9 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// Erzeugt alle Hüllen-Texturen (Vorderseite inkl. Hüllenrand/Modul-Etikett, Rücken) auf einem eigenen STA-Thread.
-    /// Der UI-Thread setzt nur noch fertige, eingefrorene Pinsel ein -> kein Ruckeln beim schnellen Blättern.
-    /// Aufträge werden nach Nähe zur Mitte abgearbeitet; nicht mehr sichtbare Aufträge verfallen.
+    /// Creates all case textures (front incl. case border/module label, back) on a dedicated STA thread.
+    /// The UI thread only inserts finished, frozen brushes -> no stutter during fast scrolling.
+    /// Jobs are processed by distance from the centre; jobs no longer visible expire.
     /// </summary>
     internal static class Textures
     {
@@ -107,7 +107,7 @@ namespace ConsoleHub
         }
 
         private static readonly Dictionary<string, CaseStyle> labelStyles = new Dictionary<string, CaseStyle>();
-        /// <summary>Stil für Etiketten echter 3D-Modelle: nur das Cover, im Seitenverhältnis des Etiketts.</summary>
+        /// <summary>Style for labels of real 3D models: cover only, in the label's aspect ratio.</summary>
         public static CaseStyle LabelStyle(string key, double aspect)
         {
             lock (labelStyles)
@@ -120,7 +120,7 @@ namespace ConsoleHub
 
         public static Color Darker(Color c, double f) => Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
 
-        // ---------------- Vorderseite ----------------
+        // ---------------- Front ----------------
         public static string FrontKey(CaseStyle st, Game g, string cover) => st.Key + "|" + (cover ?? ("nocover:" + g?.Id + "|" + g?.Name));
 
         public static FrontTexture TryFront(string key) => fronts.Get(key) as FrontTexture;
@@ -142,7 +142,7 @@ namespace ConsoleHub
             }, o => done((FrontTexture)o), priority, wanted);
         }
 
-        private const double Px = 380; // Pixel pro Welt-Einheit Breite
+        private const double Px = 380; // pixels per world unit of width
 
         /// <summary>Cartridge label: either the drawn cartridge (Cart) or the label area of a real 3D cartridge model ("label:" style).</summary>
         private static bool IsLabel(CaseStyle st) => st.Form == CaseForm.Cart || (st.Key != null && st.Key.StartsWith("label:"));
@@ -196,7 +196,7 @@ namespace ConsoleHub
             return new FrontTexture { Brush = brush, Glow = cover != null ? GlowOf(cover) : (Color?)null };
         }
 
-        /// <summary>Bild wie "UniformToFill" in ein Rechteck zeichnen (beschnitten, ausgerichtet).</summary>
+        /// <summary>Draw an image into a rectangle like "UniformToFill" (cropped, aligned).</summary>
         private static void DrawFill(DrawingContext dc, BitmapSource img, Rect r, double alignY = 0.5)
         {
             double s = Math.Max(r.Width / img.PixelWidth, r.Height / img.PixelHeight);
@@ -226,16 +226,16 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Cover mittig einpassen: weicht das Seitenverhältnis nur wenig ab, wird mittig beschnitten (füllt das Etikett);
-        /// sonst wird das ganze Cover gezeigt (Titel/Logo nie abgeschnitten) und der Rest mit einer weichgezeichneten,
-        /// abgedunkelten Kopie des Covers gefüllt.
+        /// Fit the cover centred: if the aspect ratio differs only slightly, it is cropped centrally (fills the label);
+        /// otherwise the whole cover is shown (title/logo never cut off) and the rest is filled with a blurred,
+        /// darkened copy of the cover.
         /// </summary>
         private static void DrawSmart(DrawingContext dc, BitmapSource img, Rect r)
         {
             double ar = r.Width / r.Height, ai = img.PixelWidth / (double)img.PixelHeight;
-            var crop = 1 - Math.Min(ar / ai, ai / ar); // Anteil, der beim Füllen verloren ginge
+            var crop = 1 - Math.Min(ar / ai, ai / ar); // share that would be lost when filling
             if (crop <= 0.10) { DrawFill(dc, img, r, 0.5); return; }
-            // Hintergrund: stark verkleinert und wieder gestreckt = weich gezeichnet
+            // background: strongly shrunk and stretched again = blurred
             try
             {
                 var small = new TransformedBitmap(img, new ScaleTransform(12.0 / img.PixelWidth, 12.0 / img.PixelWidth));
@@ -273,7 +273,7 @@ namespace ConsoleHub
             dc.DrawImage(logo, new Rect(band.X + (band.Width - lw) / 2, band.Y + (band.Height - lh) / 2, lw, lh));
         }
 
-        /// <summary>DVD-/Blu-ray-/Switch-Hülle: farbiger Kunststoffrand, Cover hinter der Klarsichtfolie.</summary>
+        /// <summary>DVD/Blu-ray/Switch case: coloured plastic border, cover behind the clear film.</summary>
         private static void DrawKeep(DrawingContext dc, CaseStyle st, int w, int h, BitmapSource cover, string title, string platform)
         {
             dc.DrawRectangle(Solid(st.Body), null, new Rect(0, 0, w, h));
@@ -282,7 +282,7 @@ namespace ConsoleHub
             DrawCover(dc, cover, r, st, title, platform, st.CoverAlignY);
             if (st.Banner != null)
             {
-                // Plattform-Leiste oben (z. B. "PC"), wie bei echten PC-Hüllen
+                // platform bar at the top (e.g. "PC"), like on real PC cases
                 var bh = Math.Round(h * 0.075);
                 dc.DrawRectangle(Solid(st.BannerBg), null, new Rect(r.X, r.Y, r.Width, bh));
                 var ft = new FormattedText(st.Banner, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
@@ -290,11 +290,11 @@ namespace ConsoleHub
                 dc.DrawText(ft, new Point(r.X + bh * 0.45, r.Y + (bh - ft.Height) / 2));
                 dc.DrawRectangle(Solid(Tokens.White(90)), null, new Rect(r.X, r.Y + bh - 1, r.Width, 1));
             }
-            // Folien-Kante: feine Lichtlinie innen am Rand
+            // film edge: fine light line inside at the border
             dc.DrawRectangle(null, new Pen(Solid(Tokens.White(40)), 1), new Rect(r.X + 0.5, r.Y + 0.5, r.Width - 1, r.Height - 1));
         }
 
-        /// <summary>CD-Jewel-Case (PS1, Dreamcast, DOS ...): Cover hinter Klarsicht, links das Scharnier.</summary>
+        /// <summary>CD jewel case (PS1, Dreamcast, DOS ...): cover behind clear plastic, hinge on the left.</summary>
         private static void DrawJewel(DrawingContext dc, CaseStyle st, int w, int h, BitmapSource cover, string title, string platform)
         {
             dc.DrawRectangle(Solid(st.Body), null, new Rect(0, 0, w, h));
@@ -302,17 +302,17 @@ namespace ConsoleHub
             var hinge = Math.Round(w * 0.075);
             var r = new Rect(rim, rim, w - 2 * rim, h - 2 * rim);
             DrawCover(dc, cover, r, st, title, platform);
-            // Scharnier: dunkler, leicht geriffelter Streifen
+            // hinge: dark, slightly ribbed strip
             var hingeBrush = new LinearGradientBrush(Color.FromArgb(200, 10, 10, 12), Color.FromArgb(120, 30, 30, 34), 0);
             dc.DrawRectangle(hingeBrush, null, new Rect(0, 0, hinge, h));
             for (double y = 6; y < h; y += 7)
                 dc.DrawRectangle(Solid(Tokens.White(28)), null, new Rect(hinge * 0.25, y, hinge * 0.5, 1));
             dc.DrawRectangle(Solid(Tokens.White(90)), null, new Rect(hinge, 0, 1, h));
-            // Klarsicht-Deckel: Kante und leichter Schimmer
+            // clear lid: edge and slight shimmer
             dc.DrawRectangle(null, new Pen(Solid(Tokens.White(70)), 1.5), new Rect(1, 1, w - 2, h - 2));
         }
 
-        /// <summary>Modul (N64, SNES, Game Boy ...): Kunststoffkörper mit Rillen, Etikett mit dem Cover.</summary>
+        /// <summary>Module (N64, SNES, Game Boy ...): plastic body with grooves, label with the cover.</summary>
         private static void DrawCart(DrawingContext dc, CaseStyle st, int w, int h, BitmapSource cover, string title, string platform, BitmapSource logo = null)
         {
             var body = st.Body;
@@ -321,10 +321,10 @@ namespace ConsoleHub
                 new GradientStop(Lighter(body, 1.10), 0), new GradientStop(body, 0.35), new GradientStop(Darker(body, 0.86), 1)
             }, 90);
             dc.DrawRectangle(bodyBrush, null, new Rect(0, 0, w, h));
-            // Kanten-Licht
+            // edge light
             dc.DrawRectangle(Solid(Tokens.White(60)), null, new Rect(0, 0, w, 2));
             dc.DrawRectangle(Solid(Tokens.Black(70)), null, new Rect(0, h - 3, w, 3));
-            // Griffrillen
+            // grip grooves
             if (st.Ridges > 0)
             {
                 var light = Tokens.White(55); var dark = Tokens.Black(70);
@@ -338,7 +338,7 @@ namespace ConsoleHub
                     dc.DrawRectangle(Solid(light), null, new Rect(w * 0.10, y + 2, w * 0.80, 1));
                 }
             }
-            // Etikett: leichte Vertiefung, weißer Rand, Cover
+            // label: slight recess, white border, cover
             var lr = new Rect(w * st.Label.X, h * st.Label.Y, w * st.Label.Width, h * st.Label.Height);
             var recess = new Rect(lr.X - 4, lr.Y - 4, lr.Width + 8, lr.Height + 8);
             dc.DrawRoundedRectangle(Solid(Darker(body, 0.78)), null, recess, 4, 4);
@@ -351,7 +351,7 @@ namespace ConsoleHub
         private static Color Lighter(Color c, double f) =>
             Color.FromRgb((byte)Math.Min(255, c.R * f + 8), (byte)Math.Min(255, c.G * f + 8), (byte)Math.Min(255, c.B * f + 8));
 
-        /// <summary>Leuchtfarbe hinter der ausgewählten Hülle: kräftigste Farbe des Covers.</summary>
+        /// <summary>Glow colour behind the selected case: the strongest colour of the cover.</summary>
         private static Color? GlowOf(BitmapSource src)
         {
             try
@@ -379,7 +379,7 @@ namespace ConsoleHub
             catch { return null; }
         }
 
-        // ---------------- Rücken ----------------
+        // ---------------- Back ----------------
         public static string SpineKey(CaseStyle st, string title) => st.Key + "|" + title;
         public static Brush TrySpine(string key) => spines.Get(key) as Brush;
 
@@ -419,7 +419,7 @@ namespace ConsoleHub
             return brush;
         }
 
-        // ---------------- einfacher LRU-Speicher ----------------
+        // ---------------- simple LRU cache ----------------
         private class Lru
         {
             private readonly int cap;

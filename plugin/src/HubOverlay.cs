@@ -12,19 +12,19 @@ using System.Windows.Media.Imaging;
 
 namespace ConsoleHub
 {
-    /// <summary>Ein Eintrag in einem Hub-Overlay (Liste, Auswahl, Einstellung).</summary>
+    /// <summary>An entry in a hub overlay (list, selection, setting).</summary>
     internal class OverlayItem
     {
         public string Icon = "", Text = "", Value = "", Sub;
         public Action Invoke;
-        public Action<int> Adjust;          // ◀ ▶ (z. B. Schalter, Werte)
-        public bool Confirm;                // zweimal Ⓐ
-        public bool Header;                 // Abschnitts-Überschrift (nicht wählbar)
+        public Action<int> Adjust;          // ◀ ▶ (e.g. switches, values)
+        public bool Confirm;                // twice Ⓐ
+        public bool Header;                 // section heading (not selectable)
         public bool Focused;                // S5g: last painted focus state (focus-in animation only on change)
-        public bool Checked;                // Haken links (Auswahl)
-        public ImageSource Image;           // kleines Bild links (Cover/Symbol)
-        public string ImageUrl;             // ... oder per Adresse (wird nachgeladen)
-        public double Progress = -1;        // 0..1 -> Balken
+        public bool Checked;                // checkmark on the left (selection)
+        public ImageSource Image;           // small image on the left (cover/symbol)
+        public string ImageUrl;             // ... or by address (loaded later)
+        public double Progress = -1;        // 0..1 -> bar
         public Brush ValueBrush;
         /// <summary>4.0 S3R/F2: on/off setting shown as a switch instead of value text (null = no switch).</summary>
         public bool? Switch;
@@ -38,13 +38,12 @@ namespace ConsoleHub
     internal enum OverlayLayout { Side, Center, Full, Dropdown, Categories }
 
     /// <summary>
-    /// Gemeinsame Controller-Oberfläche für alle Hub-Fenster (Dropdowns, Erfolge, Statistik, Einstellungen, Dialoge, Leser).
-    /// Immer nur eines offen; Eingaben kommen vom Gamepad (über das Plugin) oder von Tastatur/Maus.
+    /// Shared controller UI for all hub windows (dropdowns, achievements, statistics, settings, dialogs, readers).
+    /// Only one is open at a time; input comes from the gamepad (via the plugin) or from keyboard/mouse.
     /// </summary>
     internal static class HubOverlay
     {
-        internal static CultureInfo De => L.German ? DeDe : EnGb;   // 4.0 S5c: dates/months follow the UI language
-        private static readonly CultureInfo DeDe = new CultureInfo("de-DE"), EnGb = new CultureInfo("en-GB");
+        internal static CultureInfo De => L.Culture;   // 4.0 S5c / N8: dates/months follow the UI language
         // 4.0 (S2): palette from Tokens (= theme Constants.xaml; theme values win: accent, dim text, success, hairline)
         internal static readonly Brush PanelBrush = Tokens.Gradient(Tokens.PanelTop, Tokens.PanelBottom, 90);
         internal static readonly Brush TextBrush = Tokens.Brush(Tokens.Text);
@@ -87,14 +86,14 @@ namespace ConsoleHub
         internal static readonly FontFamily Display = new FontFamily("Segoe UI Variable Display, Segoe UI");
         internal static readonly FontFamily Icons = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-        /// <summary>Läuft gerade ein Spiel? (vom Plugin gesetzt)</summary>
+        /// <summary>Is a game running? (set by the plugin)</summary>
         public static Func<bool> GameRunning = () => false;
 
-        /// <summary>Playnite ordnungsgemäß beenden (über das Hauptfenster, damit Playnite speichert und aufräumt).</summary>
+        /// <summary>Exit Playnite properly (via the main window, so Playnite saves and cleans up).</summary>
         private static bool exiting;
         internal static bool Exiting => exiting;
 
-        // 3.2 (R2): Playnite wertet dieselbe Controller-Taste aus (Spielmenue, Suche, Spielstart) - solange ein Hub-Overlay offen ist, ist Playnites Hauptfenster gesperrt
+        // 3.2 (R2): Playnite handles the same controller button (game menu, search, game start) - while a hub overlay is open, Playnite's main window is disabled
         private static Window blocked;
         private static void BlockPlaynite(bool on)
         {
@@ -110,7 +109,7 @@ namespace ConsoleHub
             catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Lock Playnite"); }
         }
 
-        /// <summary>Playnites Hauptfenster kurz sperren (z. B. damit dasselbe Ⓑ nicht zusaetzlich die Details schliesst).</summary>
+        /// <summary>Briefly disable Playnite's main window (e.g. so the same Ⓑ does not also close the details).</summary>
         internal static void GuardPlaynite(int ms)
         {
             try
@@ -137,7 +136,7 @@ namespace ConsoleHub
 
         private static bool OwnForeground() => GameRunning() || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
 
-        /// <summary>Wird vom Plugin gesetzt: Controller-Eingaben an das Overlay umleiten (true) oder freigeben (false).</summary>
+        /// <summary>Set by the plugin: redirect controller input to the overlay (true) or release it (false).</summary>
         public static Action<bool> CapturePad = _ => { };
         public static Action Sound = () => { };
         public static double DropdownLeft = 56;
@@ -161,19 +160,19 @@ namespace ConsoleHub
         private static int sel;
         private static ScrollViewer scroll;
         private static Action onClose;
-        private static Func<PadButton, bool> custom;   // eigene Steuerung (Leser, Big Art) – true = verarbeitet
+        private static Func<PadButton, bool> custom;   // own handling (reader, Big Art) – true = handled
         private static OverlayItem armed; private static DateTime armedUntil;
         private static IntPtr prevForeground;
         private static DateTime openedAt;
 
         public static bool IsOpen => win != null && win.IsVisible && !fading;
 
-        // ---- 3.2 Diagnose ----
-        /// <summary>Kennung für das nächste ShowContent (nur Diagnose).</summary>
+        // ---- 3.2 Diagnostics ----
+        /// <summary>Identifier for the next ShowContent (diagnostics only).</summary>
         internal static string Tag;
         private static string curTitle, curLayout;
 
-        /// <summary>Zustand des Overlays für die Fokus-Diagnose.</summary>
+        /// <summary>State of the overlay for the focus diagnostics.</summary>
         internal static Dictionary<string, object> Describe()
         {
             var d = new Dictionary<string, object>
@@ -196,7 +195,7 @@ namespace ConsoleHub
         }
         internal static IntPtr Handle => win == null ? IntPtr.Zero : new System.Windows.Interop.WindowInteropHelper(win).Handle;
 
-        /// <summary>Playnites eigenes Hauptfenster (nicht die Hub-Fenster – Application.MainWindow kann beim Start ein Hub-Fenster sein).</summary>
+        /// <summary>Playnite's own main window (not the hub windows - Application.MainWindow can be a hub window at startup).</summary>
         internal static Window PlayniteWindow()
         {
             var app = Application.Current; if (app == null) return null;
@@ -212,9 +211,9 @@ namespace ConsoleHub
         internal static TextBlock T(string s, double size, Brush fg, FontFamily f = null, FontWeight? w = null) =>
             new TextBlock { Text = s ?? "", FontSize = size, Foreground = fg, FontFamily = f ?? Ui, FontWeight = w ?? FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
 
-        // ======================= Öffnen =======================
+        // ======================= Open =======================
 
-        /// <summary>Liste/Auswahl anzeigen.</summary>
+        /// <summary>Show a list/selection.</summary>
         public static void Show(string title, IEnumerable<OverlayItem> list, OverlayLayout layout = OverlayLayout.Side, string subtitle = null,
                                 string footer = null, Action closed = null, int select = -1, UIElement top = null, string eyebrow = null)
         {
@@ -272,7 +271,7 @@ namespace ConsoleHub
                     pendingBuild = rest;
                     Application.Current.Dispatcher.BeginInvoke(rest, System.Windows.Threading.DispatcherPriority.Background);
                 }
-                fadeIn = 0.18; fadeOut = 0.16; opaque = layout == OverlayLayout.Full;   // 4.0 (S3.1): full-screen lists on solid base (no Playnite shining through)
+                fadeIn = 0.18 * Tokens.MotionScale; fadeOut = 0.16 * Tokens.MotionScale; opaque = layout == OverlayLayout.Full;   // 4.0 (S3.1): full-screen lists on solid base (no Playnite shining through)
                 custom = null;
                 Open(root, closed);
                 sel = -1;
@@ -348,7 +347,7 @@ namespace ConsoleHub
                 catRows = new StackPanel(); scroll.Content = catRows;
                 Grid.SetColumn(scroll, 2); grid.Children.Add(scroll);
 
-                fadeIn = 0.18; fadeOut = 0.16; opaque = false; custom = null;
+                fadeIn = 0.18 * Tokens.MotionScale; fadeOut = 0.16 * Tokens.MotionScale; opaque = false; custom = null;
                 var startCat = 0; var startRow = 0;
                 if (select >= 0 && select < all.Count)
                     for (int i = 0; i < groups.Count; i++) { var r = groups[i].Rows.IndexOf(all[select]); if (r >= 0) { startCat = i; startRow = r; break; } }
@@ -393,14 +392,14 @@ namespace ConsoleHub
             g.Freeze(); return g;
         }
 
-        /// <summary>Eigenen Inhalt anzeigen (Statistik, Leser, Big Art). handler bekommt alle Tasten; Ⓑ schließt, wenn handler false liefert.</summary>
+        /// <summary>Show custom content (statistics, reader, Big Art). The handler gets all keys; Ⓑ closes if the handler returns false.</summary>
         public static void ShowContent(UIElement content, OverlayLayout layout, Func<PadButton, bool> handler, Action closed = null, string footer = null, double fadeInSec = 0.18, double fadeOutSec = 0.16)
         {
             var tag = Tag; Tag = null;
             Run(() =>
             {
                 curTitle = tag ?? "(content)"; curLayout = layout.ToString();
-                fadeIn = fadeInSec; fadeOut = fadeOutSec; opaque = layout == OverlayLayout.Full;
+                fadeIn = fadeInSec * Tokens.MotionScale; fadeOut = fadeOutSec * Tokens.MotionScale; opaque = layout == OverlayLayout.Full;
                 Border root;
                 if (layout == OverlayLayout.Full)
                 {
@@ -419,7 +418,7 @@ namespace ConsoleHub
             });
         }
 
-        /// <summary>Kurze Ja/Nein-Frage.</summary>
+        /// <summary>Short yes/no question.</summary>
         public static void Ask(string title, string text, string yes, Action onYes, string no = "Cancel", Action onNo = null, string eyebrow = "Lumen")
         {
             Show(title, new[]
@@ -508,8 +507,8 @@ namespace ConsoleHub
             }
             generation++; fading = false;
             openPointer = CursorHider.Pos(); pointerLive = false;
-            // 3.2 (Perf): Vollbild-Ansichten (3D-Buehnen) in einem undurchsichtigen Fenster - ein durchsichtiges ("layered") Fenster wird von Windows
-            // in Software zusammengesetzt und halbiert die Bildrate. Der Modus laesst sich nach dem Anzeigen nicht aendern -> Fenster neu erzeugen.
+            // 3.2 (Perf): full-screen views (3D stages) in an opaque window - a transparent ("layered") window is composited by Windows
+            // in software and halves the frame rate. The mode cannot be changed after showing -> recreate the window.
             var recreated = false; var ownBeforeRecreate = false;
             if (win != null && win.AllowsTransparency == opaque)
             {
@@ -533,10 +532,10 @@ namespace ConsoleHub
                         if (msg == 0x0112 && (wp.ToInt32() & 0xFFF0) == 0xF100) handled = true;   // WM_SYSCOMMAND / SC_KEYMENU
                         return IntPtr.Zero;
                     });
-                // Alt+F4 / Schließen: Hub-Fenster schließen; ohne laufendes Spiel auch Playnite beenden (wie bei jedem Programm)
+                // Alt+F4 / close: close the hub window; without a running game also exit Playnite (like any program)
                 win.Closing += (s, e) =>
                 {
-                    if (exiting || recreating) return;   // Playnite wird beendet -> Fenster darf zugehen
+                    if (exiting || recreating) return;   // Playnite is exiting -> the window may close
                     e.Cancel = true;
                     var exitPlaynite = !GameRunning();
                     Close(false);
@@ -547,7 +546,7 @@ namespace ConsoleHub
             }
             win.Width = SystemParameters.PrimaryScreenWidth; win.Height = SystemParameters.PrimaryScreenHeight;
             if (dim == null || !wasVisible || recreated) { dim = new SolidColorBrush(Tokens.Scrim) { Opacity = 0 }; win.Background = dim; }
-            dim.Color = opaque ? Tokens.Base : buttonRow ? Tokens.Black(0x66) : Tokens.Scrim;   // 4.0 board parity: dialogs dim the scene to 60 % (the band does the rest)   // Vollbild-Ansichten: kein Durchscheinen beim Wechsel
+            dim.Color = opaque ? Tokens.Base : buttonRow ? Tokens.Black(0x66) : Tokens.Scrim;   // 4.0 board parity: dialogs dim the scene to 60 % (the band does the rest)   // full-screen views: no see-through when switching
             dim.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(Math.Max(0.01, fadeIn + 0.05))));
             var host = new Grid();
             backdropEl = backdrop;
@@ -575,7 +574,7 @@ namespace ConsoleHub
             if (!wasOpen)
             {
                 if (!wasVisible) prevForeground = Native.GetForegroundWindow();
-                // Nur über Spielen "immer im Vordergrund"; sonst gehört das Fenster zu Playnite (Task-Manager, Dialoge usw. bleiben erreichbar)
+                // "Always on top" only while a game is running; otherwise the window belongs to Playnite (task manager, dialogs etc. stay reachable)
                 var game = GameRunning();
                 win.Topmost = game;
                 if (!game && (!wasVisible || recreated))
@@ -583,8 +582,8 @@ namespace ConsoleHub
                     try
                     {
                         var pw = PlayniteWindow();
-                        // 3.2: Besitzer nur auf Win32-Ebene setzen. Ein WPF-Owner laesst Playnite "ChildOpened" setzen (und nie zuruecknehmen, weil das Fenster nur
-                        // versteckt wird) -> Playnites eigene Abdunklung (BorderDim) lag dauerhaft ueber dem ganzen Bildschirm.
+                        // 3.2: set the owner at Win32 level only. A WPF owner makes Playnite set "ChildOpened" (and never reset it, because the window is only
+                        // hidden) -> Playnite's own dimming (BorderDim) stayed permanently over the whole screen.
                         if (pw != null && pw != win && !ownerSet)
                         {
                             var hw = new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
@@ -594,13 +593,13 @@ namespace ConsoleHub
                     }
                     catch { }
                 }
-                // nie anderen Programmen den Fokus stehlen: nur aktivieren, wenn Playnite (oder ein Spiel) gerade vorne ist
+                // never steal focus from other programs: only activate when Playnite (or a game) is in front
                 var mayActivate = game || ownBeforeRecreate || Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id;
                 win.ShowActivated = mayActivate;
                 win.Show();
                 if (mayActivate) { Native.ForceForeground(new System.Windows.Interop.WindowInteropHelper(win).Handle); win.Activate(); }
             }
-            // 3.2 (R1): immer (auch wenn ein Overlay das andere ersetzt, z. B. Startbildschirm -> Hauptmenue) - sonst bleiben Controller-Eingaben bei Playnite
+            // 3.2 (R1): always (even when one overlay replaces another, e.g. start screen -> main menu) - otherwise controller input stays with Playnite
             BlockPlaynite(true);
             CapturePad(true);
             shownTitle = curTitle;
@@ -620,12 +619,12 @@ namespace ConsoleHub
         private static string shownTitle;
         private static FrameworkElement backdropEl;
 
-        /// <summary>Fokus sicher zurückgeben: an das vorherige Fenster (z. B. das Spiel) oder an Playnite – nie an ein verstecktes Hub-Fenster.</summary>
-        /// <param name="wasOwn">3.2 (R4): ob Playnite/das Spiel VOR dem Ausblenden vorne war - nach Hide() hat Windows den Vordergrund schon an ein anderes Programm gegeben</param>
+        /// <summary>Give focus back safely: to the previous window (e.g. the game) or to Playnite - never to a hidden hub window.</summary>
+        /// <param name="wasOwn">3.2 (R4): whether Playnite/the game was in front BEFORE hiding - after Hide() Windows has already given the foreground to another program</param>
         internal static void RestoreFocus(bool? wasOwn = null)
         {
-            if (!(wasOwn ?? OwnForeground())) return;   // Nutzer ist in einem anderen Programm (z. B. Task-Manager) -> nichts nach vorne holen
-            var target = GameRunning() ? prevForeground : IntPtr.Zero;   // ohne Spiel immer Playnite (prevForeground kann veraltet sein)
+            if (!(wasOwn ?? OwnForeground())) return;   // user is in another program (e.g. task manager) -> bring nothing to the front
+            var target = GameRunning() ? prevForeground : IntPtr.Zero;   // without a game always Playnite (prevForeground can be stale)
             var own = Handle;
             if (target == IntPtr.Zero || target == own || !IsWindowVisible(target))
             {
@@ -638,7 +637,7 @@ namespace ConsoleHub
         internal static Action AfterFocusRestored;
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
 
-        /// <summary>Wächter: hängengebliebenes (ausgeblendetes, aber sichtbares) Fenster schließen.</summary>
+        /// <summary>Watchdog: close a stuck (hidden but visible) window.</summary>
         internal static void Watchdog()
         {
             if (win == null || !win.IsVisible || !fading) return;
@@ -648,7 +647,7 @@ namespace ConsoleHub
             ConsoleHubPlugin.Log.Warn("Hub overlay: stuck fade-out ended");
         }
 
-        /// <summary>Overlay wieder ganz nach vorne holen (z. B. wenn Playnites Vollbildfenster beim Start darüber erscheint).</summary>
+        /// <summary>Bring the overlay fully to the front again (e.g. when Playnite's fullscreen window appears over it at startup).</summary>
         public static void BringToFront()
         {
             if (!IsOpen || !OwnForeground()) return;
@@ -672,7 +671,7 @@ namespace ConsoleHub
                 fadeStarted = DateTime.Now;
                 Action done = () =>
                 {
-                    if (gen != generation) return;   // inzwischen wurde etwas Neues geöffnet
+                    if (gen != generation) return;   // something new was opened in the meantime
                     fading = false;
                     var own0 = OwnForeground();
                     BlockPlaynite(false);
@@ -694,7 +693,7 @@ namespace ConsoleHub
             });
         }
 
-        // ======================= Einträge =======================
+        // ======================= Entries =======================
         /// <summary>4.0 S3R/F2: current list is a centred row of buttons (dialog band) - ◀ ▶ move between them.</summary>
         private static bool buttonRow;
         private static object rightDown;
@@ -777,7 +776,7 @@ namespace ConsoleHub
             return it.Root;
         }
 
-        // 4.0 (P01): fertige Bilder je Adresse zwischenspeichern (begrenzt) und höchstens 4 gleichzeitig laden
+        // 4.0 (P01): cache finished images per address (bounded) and load at most 4 at a time
         private static readonly Dictionary<string, BitmapImage> imgCache = new Dictionary<string, BitmapImage>(StringComparer.OrdinalIgnoreCase);
         private static readonly Queue<string> imgOrder = new Queue<string>();
         private static readonly System.Threading.SemaphoreSlim imgSlots = new System.Threading.SemaphoreSlim(4);
@@ -786,7 +785,7 @@ namespace ConsoleHub
         {
             if (string.IsNullOrEmpty(url)) return;
             lock (imgCache) { if (imgCache.TryGetValue(url, out var hit)) { img.Source = hit; return; } }
-            // 3.2 (Perf): Netzwerk-Bilder im Hintergrund laden (die Erfolge-Seite blockierte sonst bis zu 0,5 s je Bild den UI-Thread)
+            // 3.2 (Perf): load network images in the background (the achievements page previously blocked the UI thread up to 0.5 s per image)
             {
                 System.Threading.Tasks.Task.Run(async () =>
                 {
@@ -813,7 +812,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Wert/Text eines Eintrags nachträglich ändern.</summary>
+        /// <summary>Change the value/text of an entry afterwards.</summary>
         public static void Update(OverlayItem it, string value = null, string text = null, bool? check = null)
         {
             Run(() =>
@@ -824,13 +823,13 @@ namespace ConsoleHub
             });
         }
 
-        // ======================= Eingabe =======================
+        // ======================= Input =======================
         /// <summary>
-        /// Playnite übersetzt Controller-Tasten zusätzlich in Tastendrücke für das aktive Fenster. Kommen Controller-Eingaben vom
-        /// Hub selbst, werden diese "Echo"-Tasten ignoriert – sonst springt die Auswahl immer zwei Einträge weiter.
+        /// Playnite also translates controller buttons into key presses for the active window. When controller input comes from the
+        /// hub itself, these "echo" keys are ignored - otherwise the selection jumps two entries at a time.
         /// </summary>
         internal static DateTime LastPadInput = DateTime.MinValue;
-        /// <summary>Letzte Controller-Aktivitaet ueberhaupt (Gamepad-Thread) - auch wenn sie nicht ueber PadInput lief (z. B. Hub-Taste Ⓑ).</summary>
+        /// <summary>Last controller activity at all (gamepad thread) - even if it did not go through PadInput (e.g. hub button Ⓑ).</summary>
         internal static Func<DateTime> LastPadActivity = () => DateTime.MinValue;
 
         public static void PadInput(PadButton b) { LastPadInput = DateTime.Now; Pad(b); }
@@ -877,7 +876,7 @@ namespace ConsoleHub
             });
         }
 
-        /// <summary>3.2: wurde das letzte Overlay mit Ⓑ/Zurueck geschlossen (nicht durch eine Aktion)? Fuer "eine Ebene zurueck" ins Hauptmenue.</summary>
+        /// <summary>3.2: was the last overlay closed with Ⓑ/back (not by an action)? For "one level back" to the main menu.</summary>
         internal static bool LastCloseByBack;
         /// <summary>P2: &gt; 0 while Lumen shows a system dialog (folder picker, text input) over a panel - losing focus to it must not close the panel.</summary>
         internal static int DialogDepth;
@@ -908,7 +907,7 @@ namespace ConsoleHub
         internal static bool IsPadEcho()
         {
             var lastPad = LastPadInput > LastPadActivity() ? LastPadInput : LastPadActivity();
-            if ((DateTime.Now - lastPad).TotalSeconds < 1.5) return true; // Echo der Controller-Eingabe
+            if ((DateTime.Now - lastPad).TotalSeconds < 1.5) return true; // echo of the controller input
             return Gamepad.AnyDownNow();   // 4.0: echo arrived before the pad poll saw the press
         }
 

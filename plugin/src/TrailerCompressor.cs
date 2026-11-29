@@ -9,16 +9,16 @@ using System.Threading;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Trailer (ExtraMetadata\games\&lt;id&gt;\Video*.mp4) im Hintergrund auf 720p / H.264 ~1,8 Mbit/s verkleinern.
-    /// Ersetzt wird nur, wenn das Ergebnis mindestens 20 % kleiner ist; jede Datei wird nur einmal versucht (Liste "trailer-geprueft.txt").
-    /// ffmpeg: C:\Emulation\Tools\ffmpeg.exe oder das von Free Download Manager.
+    /// Shrink trailers (ExtraMetadata\games\&lt;id&gt;\Video*.mp4) in the background to 720p / H.264 ~1.8 Mbit/s.
+    /// Replaces only if the result is at least 20 % smaller; each file is tried only once (list "trailer-geprueft.txt").
+    /// ffmpeg: C:\Emulation\Tools\ffmpeg.exe or the one from Free Download Manager.
     /// </summary>
     internal class TrailerCompressor
     {
         private readonly IPlayniteAPI api; private readonly Reporter rep; private readonly string ledger;
         public TrailerCompressor(IPlayniteAPI api, Reporter rep, string dataDir) { this.api = api; this.rep = rep; ledger = Path.Combine(dataDir, "trailer-geprueft.txt"); }
 
-        /// <summary>ffmpeg: bevorzugt das vollständige von Extra Metadata Loader (libx264), sonst Tools-Ordner bzw. Free Download Manager.</summary>
+        /// <summary>ffmpeg: prefers the full one from Extra Metadata Loader (libx264), otherwise Tools folder or Free Download Manager.</summary>
         internal static string Ffmpeg()
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -38,7 +38,7 @@ namespace ConsoleHub
             return null;
         }
 
-        /// <summary>Video-Codec-Argumente: libx264 wenn vorhanden, sonst Windows-Encoder (Media Foundation).</summary>
+        /// <summary>Video codec arguments: libx264 if available, otherwise Windows encoder (Media Foundation).</summary>
         internal static string VideoArgs(string ff) =>
             ff != null && ff.IndexOf("Free Download Manager", StringComparison.OrdinalIgnoreCase) < 0
                 ? "-c:v libx264 -preset veryfast -crf 26 -maxrate 2400k -bufsize 4800k -pix_fmt yuv420p"

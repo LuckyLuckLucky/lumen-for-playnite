@@ -13,9 +13,9 @@ using System.Windows.Media;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 2.0: Auswahl oben über zwei Dropdowns – "Konsole" (LB) und "Liste" (RB). Beides wird zu einer Filter-Voreinstellung
-    /// kombiniert (Name = Konsole, damit Musik/Regal wie bisher je Konsole wechseln). Die intelligenten Listen beruhen auf
-    /// Schlagwörtern, die der Hub selbst pflegt ("Liste · …").
+    /// 2.0: selection at the top via two dropdowns – "Console" (LB) and "List" (RB). Both are combined into one filter preset
+    /// (name = console, so music/shelf switch per console as before). The smart lists rely on
+    /// tags that the hub maintains itself ("Liste · …").
     /// </summary>
     internal static class Library
     {
@@ -40,10 +40,10 @@ namespace ConsoleHub
 
         private static readonly Guid RecompPresetId = Guid.Parse("5b0e3c2a-7d41-4c55-9a6e-2f7c1d9e8a10");
 
-        /// <summary>Konsolen der Emulation (ohne Alle/PC/Apps).</summary>
+        /// <summary>Emulation consoles (without All/PC/Apps).</summary>
         public static List<ConsoleTabs.Choice> ConsoleChoices() => ConsoleTabs.Choices.Where(x => x.Name != "Alle Spiele" && x.Name != "PC" && x.Name != "Apps").ToList();
 
-        /// <summary>3.0: Filter je Welt (PC, Emulation › Konsole, Recompilation, Apps).</summary>
+        /// <summary>3.0: filter per world (PC, Emulation › Console, Recompilation, Apps).</summary>
         private static ConsoleTabs.Choice Choice()
         {
             var c = ConsoleTabs.Choices;
@@ -61,7 +61,7 @@ namespace ConsoleHub
             return c.FirstOrDefault(x => x.Name == HubSettings.Current.LastConsole) ?? c.FirstOrDefault();
         }
 
-        /// <summary>LB/RB: nächste/vorige Liste (leere werden übersprungen).</summary>
+        /// <summary>LB/RB: next/previous list (empty ones are skipped).</summary>
         public static void CycleList(int d)
         {
             var counts = Counts();
@@ -76,7 +76,7 @@ namespace ConsoleHub
 
         public static Dictionary<string, int> Counts() => CountByMode();
 
-        // ---------- Anwenden ----------
+        // ---------- Apply ----------
         public static void Apply()
         {
             try
@@ -107,7 +107,7 @@ namespace ConsoleHub
         private static FilterPresetSettings Copy(FilterPresetSettings s) =>
             Playnite.SDK.Data.Serialization.FromJson<FilterPresetSettings>(Playnite.SDK.Data.Serialization.ToJson(s ?? new FilterPresetSettings()));
 
-        /// <summary>Altersgrenze aus einer Freigabe (PEGI 12, USK 16, ESRB T ...); null = unbekannt.</summary>
+        /// <summary>Age limit from a rating (PEGI 12, USK 16, ESRB T ...); null = unknown.</summary>
         internal static int? Age(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
@@ -178,7 +178,7 @@ namespace ConsoleHub
             return r;
         }
 
-        // ---------- Schlagwörter für die intelligenten Listen ----------
+        // ---------- Tags for the smart lists ----------
         public static void RefreshTags()
         {
             try
@@ -218,7 +218,7 @@ namespace ConsoleHub
 
 namespace ConsoleHub
 {
-    /// <summary>D2 – Theme-Element "ConsoleHub_PadStatus": Controller-Symbol mit Akkustand oben in der Leiste.</summary>
+    /// <summary>D2 – Theme element "ConsoleHub_PadStatus": controller icon with battery level at the top of the bar.</summary>
     public class PadStatusControl : Playnite.SDK.Controls.PluginUserControl
     {
         private readonly System.Windows.Controls.TextBlock icon = new System.Windows.Controls.TextBlock { FontFamily = HubOverlay.Icons, FontSize = 22, VerticalAlignment = System.Windows.VerticalAlignment.Center };
@@ -243,7 +243,7 @@ namespace ConsoleHub
             icon.Text = "";
             var low = !wired && b >= 0 && b <= 1;
             icon.Foreground = text.Foreground = low ? HubOverlay.WarnBrush : HubOverlay.TextBrush;
-            // Viele Controller (z. B. mit Funk-Empfänger) melden sich als "kabelgebunden" und liefern keinen Akkustand -> nur das Symbol
+            // Many controllers (e.g. with a wireless receiver) report as "wired" and give no battery level -> only the icon
             text.Text = b < 0 ? "" : new[] { L.T("empty"), L.T("low"), L.T("medium"), L.T("full") }[System.Math.Min(3, b.Value)];
             text.Visibility = b < 0 ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
         }
@@ -252,7 +252,7 @@ namespace ConsoleHub
 
 namespace ConsoleHub
 {
-    /// <summary>Theme-Element "ConsoleHub_BigArtButton": runder Knopf oben rechts neben der Uhr (Maus, Touch oder Controller-Fokus + Ⓐ).</summary>
+    /// <summary>Theme element "ConsoleHub_BigArtButton": round button at the top right next to the clock (mouse, touch or controller focus + Ⓐ).</summary>
     public class BigArtButtonControl : Playnite.SDK.Controls.PluginUserControl
     {
         public BigArtButtonControl()
@@ -263,7 +263,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Knöpfe des Hubs mit Fokus-Ring und Drück-Animation.</summary>
+    /// <summary>Hub buttons with focus ring and press animation.</summary>
     internal static class PressButton
     {
         public static System.Windows.Controls.Button Round(string glyph, string tip)

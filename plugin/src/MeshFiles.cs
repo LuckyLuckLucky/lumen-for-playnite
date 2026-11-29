@@ -11,10 +11,10 @@ using System.Windows.Media.Media3D;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 3D-Druck-Dateien (STL binär/ASCII, OBJ) als Regal-Modell: nur Form, keine Farben/UVs.
-    /// - wird auf ~TargetTriangles vereinfacht (Vertex-Clustering), damit das Regal flüssig bleibt
-    /// - automatisch ausgerichtet: dünnste Achse = Tiefe, längste verbleibende = Höhe, die große glatte Außenseite zeigt zur Kamera
-    /// - eingefärbt in der Kunststofffarbe der Konsole; im Etikett-Bereich der Vorderseite wird das Spiel-Cover aufprojiziert
+    /// 3D-print files (STL binary/ASCII, OBJ) as shelf model: shape only, no colours/UVs.
+    /// - simplified to ~TargetTriangles (vertex clustering) so the shelf stays smooth
+    /// - aligned automatically: thinnest axis = depth, longest remaining = height, the large smooth outer side faces the camera
+    /// - coloured in the console's plastic colour; in the label area of the front the game cover is projected on
     /// </summary>
     internal static class MeshFiles
     {
@@ -25,7 +25,7 @@ namespace ConsoleHub
             var ext = Path.GetExtension(file).ToLowerInvariant();
             if (ext == ".obj") return ReadObj(file);
             var bytes = File.ReadAllBytes(file);
-            // ASCII-STL beginnt mit "solid" und enthält "facet"; manche Binärdateien beginnen ebenfalls mit "solid" -> Größe prüfen
+            // ASCII STL starts with "solid" and contains "facet"; some binary files also start with "solid" -> check the size
             if (bytes.Length > 84)
             {
                 var count = BitConverter.ToUInt32(bytes, 80);
@@ -82,7 +82,7 @@ namespace ConsoleHub
 
         private static double D(string s) => double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
-        /// <summary>Vertex-Clustering: Punkte im selben Rasterfeld verschmelzen, entartete Dreiecke entfernen.</summary>
+        /// <summary>Vertex clustering: merge points in the same grid cell, remove degenerate triangles.</summary>
         public static List<Point3D> Simplify(List<Point3D> tris, int target)
         {
             if (tris.Count / 3 <= target) return tris;
@@ -127,8 +127,8 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Drehung so, dass die dünnste Achse zur Tiefe (Z) wird, die längere der übrigen zur Höhe (Y),
-        /// und die Seite mit der größten glatten Außenfläche zur Kamera (+Z) zeigt.
+        /// Rotation so that the thinnest axis becomes depth (Z), the longer of the others height (Y),
+        /// and the side with the largest smooth outer surface faces the camera (+Z).
         /// </summary>
         public static Matrix3D AutoOrient(List<Point3D> tris, bool tall)
         {
@@ -136,11 +136,11 @@ namespace ConsoleHub
             var size = new[] { b.SizeX, b.SizeY, b.SizeZ };
             var thin = Array.IndexOf(size, size.Min());
             var others = new[] { 0, 1, 2 }.Where(i => i != thin).OrderByDescending(i => size[i]).ToArray();
-            var up = tall ? others[0] : others[1];   // Hüllen hochkant, Module eher quer: kürzere Achse ist dann die Höhe
+            var up = tall ? others[0] : others[1];   // cases upright, modules more sideways: the shorter axis is then the height
             var side = others.First(i => i != up);
             Func<int, Vector3D> axis = i => i == 0 ? new Vector3D(1, 0, 0) : i == 1 ? new Vector3D(0, 1, 0) : new Vector3D(0, 0, 1);
             Vector3D X = axis(side), Y = axis(up), Z = axis(thin);
-            // Außenseite bestimmen: glatte Fläche nahe dem Rand der Tiefen-Achse
+            // determine the outer side: smooth surface near the edge of the depth axis
             double plus = 0, minus = 0;
             double min = thin == 0 ? b.X : thin == 1 ? b.Y : b.Z, max = min + size[thin], tol = size[thin] * 0.12;
             for (int i = 0; i + 2 < tris.Count; i += 3)
@@ -152,15 +152,15 @@ namespace ConsoleHub
                 if (d > 0.95 && pos > max - tol) plus += area;
                 if (d < -0.95 && pos < min + tol) minus += area;
             }
-            if (minus > plus) { Z = -Z; X = -X; } // umdrehen (Rechtssystem bleibt erhalten)
+            if (minus > plus) { Z = -Z; X = -X; } // flip (right-handed system is kept)
             if (Vector3D.DotProduct(Vector3D.CrossProduct(X, Y), Z) < 0) X = -X;
-            // Zeilen der Matrix = neue Basisvektoren (WPF: Zeilenvektor * Matrix)
+            // matrix rows = new basis vectors (WPF: row vector * matrix)
             return new Matrix3D(X.X, Y.X, Z.X, 0, X.Y, Y.Y, Z.Y, 0, X.Z, Y.Z, Z.Z, 0, 0, 0, 0, 1);
         }
 
         /// <summary>
-        /// Etikett-Vertiefung finden: ebene, nach vorn zeigende Fläche, die etwas hinter der Außenfläche liegt und groß genug ist.
-        /// Rückgabe relativ zur Vorderansicht (x von links, y von oben) oder null, wenn keine eindeutige Vertiefung existiert.
+        /// Find the label recess: a flat, forward-facing surface slightly behind the outer surface and large enough.
+        /// Returns relative to the front view (x from the left, y from the top) or null if there is no clear recess.
         /// </summary>
         public static Rect? FindLabelRecess(List<Point3D> tris)
         {
@@ -182,8 +182,8 @@ namespace ConsoleHub
             if (bins.Count == 0) return null;
             var outer = bins.Where(kv => kv.Key <= 5).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).DefaultIfEmpty(0).First();
             var faceArea = b.SizeX * b.SizeY;
-            // Kandidaten: zurückgesetzte Ebenen mit genug Fläche, deren Umriss aber nicht fast die ganze Vorderseite ist
-            // (bei manchen Schalen ist die ganze Hauptfläche gegenüber dem Rand abgesenkt – das ist kein Etikett)
+            // candidates: recessed planes with enough area whose outline is not nearly the whole front
+            // (on some shells the whole main surface is lowered relative to the edge - that is not a label)
             var cand = bins.Where(kv => kv.Key > outer && kv.Key <= outer + 18 && kv.Value > faceArea * 0.12)
                            .Where(kv => { var bx = boxes[kv.Key]; return bx.Width * bx.Height < faceArea * 0.72 && (bx.Width < b.SizeX * 0.9 || bx.Height < b.SizeY * 0.9); })
                            .OrderByDescending(kv => kv.Value).Select(kv => (int?)kv.Key).FirstOrDefault();
@@ -193,19 +193,19 @@ namespace ConsoleHub
             {
                 if (!boxes.ContainsKey(k) || bins[k] <= faceArea * 0.02) continue;
                 var u = box; u.Union(boxes[k]);
-                if (u.Width * u.Height < faceArea * 0.72) box = u; // Nachbarebene nur, wenn das Etikett dadurch nicht zur ganzen Front wird
+                if (u.Width * u.Height < faceArea * 0.72) box = u; // neighbouring plane only if the label does not thereby become the whole front
             }
             if (box.Width * box.Height >= faceArea * 0.72) return null;
-            // in Vorderansicht-Koordinaten (x von links, y von oben), minimal nach innen, damit der Rand der Vertiefung sichtbar bleibt
+            // in front-view coordinates (x from the left, y from the top), slightly inward so the edge of the recess stays visible
             var inset = Math.Min(box.Width, box.Height) * 0.015;
             return new Rect((box.X + inset - b.X) / b.SizeX, (b.Y + b.SizeY - (box.Bottom - inset)) / b.SizeY,
                             (box.Width - 2 * inset) / b.SizeX, (box.Height - 2 * inset) / b.SizeY);
         }
 
         /// <summary>
-        /// Teilt das Modell in Körper (Plastikfarbe) und Etikett (Vorderseite im Etikett-Rechteck, mit planarer Projektion fürs Cover).
-        /// Dreiecke werden exakt an der Etikettkante zerschnitten (Polygon-Zuschnitt), damit das Cover saubere Kanten hat.
-        /// label: relativ zur Vorderansicht (x von links, y von oben, 0..1).
+        /// Splits the model into body (plastic colour) and label (front inside the label rectangle, with planar projection for the cover).
+        /// Triangles are cut exactly at the label edge (polygon clipping) so the cover has clean edges.
+        /// label: relative to the front view (x from the left, y from the top, 0..1).
         /// </summary>
         public static void Build(List<Point3D> tris, Rect label, out MeshGeometry3D body, out MeshGeometry3D labelMesh)
         {
@@ -219,7 +219,7 @@ namespace ConsoleHub
                 var n = Vector3D.CrossProduct(c - a, d - a); if (n.Length <= 0) continue; n.Normalize();
                 var poly = new List<Point3D> { a, c, d };
                 if (n.Z < 0.85) { AddPoly(body, poly, n, null); continue; }
-                // außerhalb liegende Teile abtrennen: links, rechts, unten, oben – der Rest liegt im Etikett
+                // cut off parts outside: left, right, bottom, top - the rest lies in the label
                 var rest = poly;
                 AddPoly(body, Clip(rest, p => lx0 - p.X), n, null); rest = Clip(rest, p => p.X - lx0);
                 AddPoly(body, Clip(rest, p => p.X - lx1), n, null); rest = Clip(rest, p => lx1 - p.X);
@@ -229,7 +229,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Sutherland-Hodgman: behält den Teil mit f(p) &gt;= 0.</summary>
+        /// <summary>Sutherland-Hodgman: keeps the part with f(p) &gt;= 0.</summary>
         private static List<Point3D> Clip(List<Point3D> poly, Func<Point3D, double> f)
         {
             var res = new List<Point3D>();

@@ -13,13 +13,13 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Erfolge eigenständiger PC-Spiele (ohne Steam-Konto) – liest die Erfolgsdaten, die die Spiele selbst auf diesem PC schreiben,
-    /// so wie es SuccessStory mit seiner "lokalen" Quelle macht:
-    ///  - Definitionen (Name, Beschreibung, Symbol): steam_settings\achievements.json im Spielordner (bzw. in "... Saves\&lt;AppId&gt;")
-    ///  - Fortschritt: GSE/Goldberg-Saves (achievements.json), Steam\CODEX und RUNE (achievements.ini), OnlineFix (Stats\Achievements.ini),
+    /// Achievements of standalone PC games (no Steam account) - reads the achievement data the games write themselves on this PC,
+    /// as SuccessStory does with its "local" source:
+    ///  - definitions (name, description, icon): steam_settings\achievements.json in the game folder (or in "... Saves\&lt;AppId&gt;")
+    ///  - progress: GSE/Goldberg saves (achievements.json), Steam\CODEX and RUNE (achievements.ini), OnlineFix (Stats\Achievements.ini),
     ///    EMPRESS (remote\...\achievements.json)
-    ///  - Seltenheit: öffentliche Steam-Statistik (globaler Anteil, ohne Konto)
-    /// AppId: steam_appid.txt / steam_emu.ini / steam_settings im Spielordner, sonst die Steam-Shop-Zuordnung.
+    ///  - rarity: public Steam statistics (global share, no account)
+    /// AppId: steam_appid.txt / steam_emu.ini / steam_settings in the game folder, otherwise the Steam store mapping.
     /// </summary>
     internal class LocalAchievements
     {
@@ -49,7 +49,7 @@ namespace ConsoleHub
             var appid = FindAppId(g, dir, out defsFile);
             if (appid == null) return false;
 
-            // Definitionen
+            // definitions
             var defs = new List<Dictionary<string, object>>();
             var defsDir = defsFile != null ? Path.GetDirectoryName(defsFile) : null;
             foreach (var cand in new[] { defsFile, Path.Combine(appdata, "GSE Saves", appid, "achievements.json"), Path.Combine(appdata, "Goldberg SteamEmu Saves", appid, "achievements.json") })
@@ -57,7 +57,7 @@ namespace ConsoleHub
                 if (cand == null || !File.Exists(cand)) continue;
                 if (json.DeserializeObject(File.ReadAllText(cand)) is object[] arr) { defs = arr.OfType<Dictionary<string, object>>().ToList(); defsDir = defsDir ?? Path.GetDirectoryName(cand); break; }
             }
-            // Fortschritt
+            // progress
             var unlocked = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
             var any = false;
             foreach (var f in new[] { Path.Combine(appdata, "GSE Saves", appid, "achievements.json"), Path.Combine(appdata, "GSE Saves", appid, "remote", "achievements.json"),
@@ -97,7 +97,7 @@ namespace ConsoleHub
             var schema = Schema(appid);
             if (schema.Count > 0)
             {
-                // offizielle Liste (deutsche Namen, Symbole, Seltenheit) – Fortschritt per internem Namen oder Nummer zugeordnet
+                // official list (German names, icons, rarity) - progress assigned via internal name or number
                 foreach (var a in schema)
                 {
                     var iname = a.TryGetValue("internal_name", out var nm) ? nm as string : "";
@@ -132,7 +132,7 @@ namespace ConsoleHub
             }
             else
             {
-                // keine Definitionen: alle Erfolge aus der öffentlichen Steam-Statistik (Namen = API-Namen), Fortschritt aus dem Spielstand
+                // no definitions: all achievements from the public Steam statistics (names = API names), progress from the save
                 foreach (var kv in pct)
                     set.Items.Add(new MoreData.AchItem { Name = Pretty(kv.Key), Desc = "", Unlocked = unlocked.TryGetValue(kv.Key, out var w), When = w, Percent = kv.Value });
                 foreach (var kv in unlocked.Where(u => !pct.ContainsKey(u.Key)))
@@ -144,9 +144,9 @@ namespace ConsoleHub
             return true;
         }
 
-        /// <summary>AppId aus Dateien im Spielordner (bis 4 Ebenen), sonst Steam-Shop-Zuordnung über den Namen.</summary>
+        /// <summary>AppId from files in the game folder (up to 4 levels), otherwise Steam store mapping via the name.</summary>
         private static readonly Dictionary<Guid, Tuple<string, string>> idCache = new Dictionary<Guid, Tuple<string, string>>();
-        /// <summary>Steam-AppId eines eigenständigen Spiels (nach dem ersten Erfolgs-Lauf bekannt), sonst null.</summary>
+        /// <summary>Steam AppId of a standalone game (known after the first achievements run), otherwise null.</summary>
         internal static string AppIdOf(Guid id) { lock (idCache) return idCache.TryGetValue(id, out var t) ? t.Item1 : null; }
 
         private string FindAppId(Game g, string dir, out string defsFile)
@@ -195,7 +195,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Offizielle Erfolgsliste eines Spiels (öffentliche Steam-Schnittstelle, ohne Konto/Schlüssel), 14 Tage zwischengespeichert.</summary>
+        /// <summary>Official achievement list of a game (public Steam interface, without account/key), cached for 14 days.</summary>
         private List<Dictionary<string, object>> Schema(string appid)
         {
             var cacheDir = Path.Combine(dataDir, "achievement-schema"); var cf = Path.Combine(cacheDir, appid + ".json");

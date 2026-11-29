@@ -9,28 +9,28 @@ namespace ConsoleHub
 {
     internal enum CaseForm { Keep, Jewel, Cart, Tile }
 
-    /// <summary>Aussehen einer Hülle bzw. eines Moduls (Maße in Welt-Einheiten, Breite ~1).</summary>
+    /// <summary>Look of a case or module (dimensions in world units, width ~1).</summary>
     internal class CaseStyle
     {
         public string Key;
         public CaseForm Form;
         public double W = 1.0, H = 1.40, D = 0.10;
-        public Color Body = Rgb(0x22, 0x24, 0x2C);       // Kunststoff der Hülle / des Moduls
+        public Color Body = Rgb(0x22, 0x24, 0x2C);       // plastic of the case / module
         public Color SpineText = Colors.White;
-        public bool SpineTitle = true;                     // Titel hochkant auf dem Rücken
-        public double Rim = 0.022;                         // sichtbarer Hüllenrand um das Cover (Anteil der Breite)
-        public string Banner;                              // z. B. "PC" – Leiste oben auf dem Cover
-        public Color BannerBg = Rgb(0x0C, 0x0C, 0x0F), BannerFg = Colors.White; // Farben der Leiste (wie die Original-Hülle)
-        public Rect Label = new Rect(0, 0, 1, 1);          // Module: Etikett (relativ)
-        public int Ridges;                                 // Module: Griffrillen
+        public bool SpineTitle = true;                     // title upright on the spine
+        public double Rim = 0.022;                         // visible case border around the cover (share of the width)
+        public string Banner;                              // e.g. "PC" – bar at the top of the cover
+        public Color BannerBg = Rgb(0x0C, 0x0C, 0x0F), BannerFg = Colors.White; // colours of the bar (like the original case)
+        public Rect Label = new Rect(0, 0, 1, 1);          // modules: label (relative)
+        public int Ridges;                                 // modules: grip grooves
         public bool RidgesTop;
-        public double Gloss = 1.0;                         // Glanz (Module matter)
-        public double CoverAlignY = 0.5;                   // Cover-Zuschnitt: 0 = oben ausrichten (Titel/Logo bleiben sichtbar)
+        public double Gloss = 1.0;                         // gloss (modules more matte)
+        public double CoverAlignY = 0.5;                   // cover crop: 0 = align to the top (title/logo stay visible)
 
         public static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
         public bool LightBody => Body.R * 0.299 + Body.G * 0.587 + Body.B * 0.114 > 150;
 
-        // ---- Vorlagen ----
+        // ---- Templates ----
         public static CaseStyle Keep(string key, Color body, double w = 1.0, double h = 1.40, double d = 0.10, double rim = 0.022) =>
             new CaseStyle { Key = key, Form = CaseForm.Keep, Body = body, W = w, H = h, D = d, Rim = rim, SpineText = TextOn(body) };
         public static CaseStyle Jewel(string key, Color tray) =>
@@ -38,13 +38,13 @@ namespace ConsoleHub
         public static CaseStyle Cart(string key, Color body, double w, double h, double d, Rect label, int ridges, bool ridgesTop = false) =>
             new CaseStyle { Key = key, Form = CaseForm.Cart, Body = body, W = w, H = h, D = d, Label = label, Ridges = ridges, RidgesTop = ridgesTop,
                             SpineTitle = false, Gloss = 0.45, Rim = 0 };
-        /// <summary>Konsolen-Leiste oben auf der Hülle (Maße/Farben nach den Original-Hüllen, wie bei Boxshelf).</summary>
+        /// <summary>Console bar at the top of the case (dimensions/colours after the original cases, like Boxshelf).</summary>
         public CaseStyle Band(string label, Color bg, Color fg) { Banner = label; BannerBg = bg; BannerFg = fg; return this; }
         private static Color TextOn(Color c) => c.R * 0.299 + c.G * 0.587 + c.B * 0.114 > 150 ? Rgb(0x2A, 0x2C, 0x34) : Colors.White;
     }
 
     /// <summary>
-    /// Eine Tabelle für alles Plattform-Spezifische: Kurzname (Reiter), Marke (Farbpunkt), Reihenfolge und Hüllenform.
+    /// One table for everything platform-specific: short name (tab), brand (colour dot), order and case shape.
     /// </summary>
     internal class PlatformInfo
     {
@@ -68,7 +68,7 @@ namespace ConsoleHub
         static PlatformInfo()
         {
             Func<byte, byte, byte, Color> c = CaseStyle.Rgb;
-            // ---- Nintendo (neueste zuerst, Handhelds danach) ----
+            // ---- Nintendo (newest first, handhelds after) ----
             Add(new[] { "nintendo_switch" }, new[] { "switch" }, "switch", "Switch", "Nintendo", 100, CaseStyle.Keep(null, c(0xE6, 0x00, 0x12), 1.0, 1.634, 0.096, 0.03).Band("SWITCH", c(0xD8, 0x10, 0x1F), Colors.White));
             Add(new[] { "nintendo_wiiu" }, new[] { "wii u" }, "wiiu", "Wii U", "Nintendo", 101, CaseStyle.Keep(null, c(0x1D, 0x8F, 0xD1), 1.0, 1.406, 0.104).Band("Wii U", c(0x1D, 0x8F, 0xD1), Colors.White));
             Add(new[] { "nintendo_wii" }, new[] { "wii" }, "wii", "Wii", "Nintendo", 102, CaseStyle.Keep(null, c(0xF2, 0xF3, 0xF5), 1.0, 1.406, 0.104).Band("Wii", Colors.White, c(0x8E, 0x94, 0x9E)));
@@ -114,7 +114,7 @@ namespace ConsoleHub
                 CaseStyle.Cart(null, c(0x1A, 0x1A, 0x1D), 1.1, 0.95, 0.15, new Rect(0.10, 0.10, 0.80, 0.62), 0));
             Add(new[] { "sega_gamegear" }, new[] { "game gear" }, "gg", "Game Gear", "Sega", 406,
                 CaseStyle.Cart(null, c(0x1A, 0x1A, 0x1D), 1.1, 0.80, 0.13, new Rect(0.12, 0.12, 0.76, 0.62), 0));
-            // ---- Recompilation (3.0, eigene Welt) ----
+            // ---- Recompilation (3.0, own world) ----
             Add(new[] { "recompilation" }, new[] { "recompilation" }, "recomp", "Recompilation", "Recompilation", 850,
                 CaseStyle.Keep(null, c(0x10, 0x12, 0x18)).Band("RECOMP", c(0x0E, 0xB8, 0xA6), Colors.White));
             // ---- PC ----
@@ -129,7 +129,7 @@ namespace ConsoleHub
 
         public static PlatformInfo Of(Platform p)
         {
-            if (p == null) return Pc; // Spiele ohne Plattform sind fast immer PC-Importe
+            if (p == null) return Pc; // games without a platform are almost always PC imports
             var key = (p.SpecificationId ?? "") + "|" + p.Name;
             lock (sync)
             {
@@ -142,7 +142,7 @@ namespace ConsoleHub
                 if (found == null) found = table.FirstOrDefault(t => t.Item2.Any(n => name.Contains(n)))?.Item3;
                 if (found == null)
                 {
-                    // unbekannte Plattform: eigener Reiter mit ihrem Namen, generisches Modul
+                    // unknown platform: own tab with its name, generic module
                     found = new PlatformInfo { Key = "p:" + p.Id, Short = p.Name, Brand = "Retro", Order = 600, Case = Unknown.Case };
                 }
                 cache[key] = found;
@@ -152,7 +152,7 @@ namespace ConsoleHub
 
         public static PlatformInfo Of(Game g) => Of(g?.Platforms?.FirstOrDefault());
 
-        /// <summary>Plattform über ihren Schlüssel (z. B. "n64") – für die Modell-Ordner.</summary>
+        /// <summary>Platform by its key (e.g. "n64") – for the model folders.</summary>
         public static PlatformInfo ByKey(string key)
         {
             if (key == Apps.Key) return Apps;

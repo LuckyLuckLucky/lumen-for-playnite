@@ -10,13 +10,13 @@ using System.Linq;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Prüft und vervollständigt die Spieldaten:
-    /// - genau eine passende Plattform (PC-Spiele: PC; emulierte: die Konsole des Scanners; Programme: Apps)
-    /// - Quelle setzen (Emulation / Lokal / Apps), "Windows" aus Steam-Verknüpfungen -> "PC (Windows)"
-    /// - leere bzw. offensichtliche Fehleinträge ausblenden (nicht löschen)
-    /// - fehlende Metadaten (Genre, Entwickler, Publisher, Features, Jahr, Beschreibung, Cover, Hintergrund, Wertung) über IGDB ergänzen,
-    ///   ohne vorhandene Angaben zu überschreiben
-    /// - Abschluss-Status auf Deutsch
+    /// Checks and completes the game data:
+    /// - exactly one matching platform (PC games: PC; emulated: the scanner's console; programs: Apps)
+    /// - set source (Emulation / Local / Apps), "Windows" from Steam shortcuts -> "PC (Windows)"
+    /// - hide empty or obviously wrong entries (do not delete)
+    /// - add missing metadata (genre, developer, publisher, features, year, description, cover, background, rating) via IGDB,
+    ///     without overwriting existing values
+    /// - final status in German
     /// </summary>
     internal class LibraryAudit
     {
@@ -50,23 +50,23 @@ namespace ConsoleHub
                     var notes = new List<string>();
                     var isApp = (g.GameId ?? "").StartsWith(Apps.GameIdPrefix) || Tools.Contains(g.Name);
                     var emulated = g.GameActions?.Any(a => a.Type == GameActionType.Emulator) == true || (g.Roms?.Count > 0 && g.PluginId == Guid.Empty && !isApp);
-                    var recomp = Recompilations.Is(g);   // 3.0: eigene Welt – Plattform/Quelle setzt der Quiver-Import
+                    var recomp = Recompilations.Is(g);   // own world - platform/source is set by the Quiver import
                     var pcGame = !isApp && !emulated && !recomp;
 
-                    // ---- Fehleinträge ausblenden ----
+                    // ---- hide wrong entries ----
                     if (!g.Hidden && Junk.Any(j => string.Equals(g.Name, j, StringComparison.OrdinalIgnoreCase)) && g.Playtime < 600)
                     {
                         notes.Add("hidden (bogus entry)"); if (!dry) g.Hidden = true; hidden++;
                     }
 
-                    // ---- Plattform ----
+                    // ---- Platform ----
                     var plats = g.PlatformIds?.ToList() ?? new List<Guid>();
                     List<Guid> want = null;
                     if (isApp && apps != null) want = new List<Guid> { apps.Id };
                     else if (pcGame && pc != null) want = new List<Guid> { pc.Id };
                     else if (emulated && plats.Count > 1)
                     {
-                        // Konsole des ROM-Ordners: Plattform, deren Infos zum Ordnernamen passen, sonst die "älteste" (erste) Konsole
+                        // console of the ROM folder: platform whose info matches the folder name, otherwise the "oldest" (first) console
                         var dir = (g.InstallDirectory ?? "").ToLowerInvariant();
                         var hit = plats.Select(id => db.Platforms[id]).Where(p => p != null)
                                        .FirstOrDefault(p => dir.Contains((p.Name ?? "").ToLowerInvariant().Replace("nintendo ", "").Trim()));
@@ -83,7 +83,7 @@ namespace ConsoleHub
                         if (!dry) g.PlatformIds = plats.Select(id => winAlias.Contains(id) ? pc.Id : id).Distinct().ToList();
                     }
 
-                    // ---- Quelle ----
+                    // ---- Source ----
                     var srcName = g.SourceId == Guid.Empty ? null : db.Sources[g.SourceId]?.Name;
                     Guid? wantSrc = null;
                     if (isApp && srcName != "Apps") wantSrc = srcApps;
@@ -105,7 +105,7 @@ namespace ConsoleHub
             }
             rep.Line($"Data check: {changed} games corrected, {hidden} hidden, {toFill.Count} with missing details");
 
-            // ---- fehlende Metadaten ergänzen (je Spiel nur ein Versuch) ----
+            // ---- add missing metadata (one attempt per game) ----
             if (dry) { foreach (var g in toFill) rep.Line($"[Dry run] would add metadata: {g.Name} ({string.Join(", ", Missing(g))})"); return; }
             var tried = new HashSet<string>(File.Exists(AttemptFile) ? File.ReadAllLines(AttemptFile) : new string[0]);
             foreach (var g in toFill.Where(x => !tried.Contains(x.Id.ToString())))
@@ -115,7 +115,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Spiele außerhalb der Spiele-Ordner (Xbox-App, Launcher in AppData), die sonst fehlen würden.</summary>
+        /// <summary>Games outside the game folders (Xbox app, launchers in AppData) that would be missing otherwise.</summary>
         private void EnsureExtraGames(Platform pc, Guid? src)
         {
             // P1: the list lives in localgames.json "ExtraGames" (was hard-coded with the owner's games)
@@ -128,7 +128,7 @@ namespace ConsoleHub
                 var old = api.Database.Games.FirstOrDefault(g => string.Equals(g.Name, x.Name, StringComparison.OrdinalIgnoreCase));
                 if (old != null)
                 {
-                    // vorhandener Eintrag zeigt auf einen Ort, an dem das Spiel nicht (mehr) liegt -> auf die echte Installation umstellen
+                    // existing entry points to a place where the game is no (longer) located -> switch to the real installation
                     var play = old.GameActions?.FirstOrDefault(a => a.IsPlayAction) ?? old.GameActions?.FirstOrDefault();
                     var ok = old.IsInstalled && play != null && (play.Path == x.Path || (System.IO.Path.IsPathRooted(play.Path ?? "") && File.Exists(play.Path)));
                     if (ok) continue;
@@ -175,7 +175,7 @@ namespace ConsoleHub
             return m;
         }
 
-        /// <summary>Nur leere Felder füllen – vorhandene Angaben bleiben unangetastet.</summary>
+        /// <summary>Only fill empty fields - existing values stay untouched.</summary>
         private void Fill(Game g)
         {
             try
@@ -214,7 +214,7 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Suchnamen: Originalname, dann No-Intro-Schreibweisen umgebaut ("Pokemon - Gold Version" -> "Pokémon Gold Version",
+        /// Search names: original name, then No-Intro spellings rebuilt ("Pokemon - Gold Version" -> "Pokémon Gold Version",
         /// "Legend of Zelda, The - X" -> "The Legend of Zelda: X").
         /// </summary>
         private static IEnumerable<string> SearchNames(string name)

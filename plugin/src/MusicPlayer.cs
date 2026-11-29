@@ -10,16 +10,16 @@ using System.Windows.Threading;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Hintergrundmusik je Reiter: C:\Emulation\Musik\&lt;Reitername&gt;\ (mp3, m4a, aac, wma, wav, flac).
-    /// Reihenfolge: Reiter-Ordner -> "_Allgemein" -> Playnite-Standardmusik.
-    /// Je Ordner ein eigener, vorgeladener Player: beim Reiterwechsel wird sofort übergeblendet, beim Zurückwechseln
-    /// geht der Titel an derselben Stelle weiter (keine Ladepause, auch bei langen Dateien).
-    /// Pause während ein Spiel/eine App/ein Trailer läuft und wenn Playnite nicht im Vordergrund ist.
+    /// Background music per tab: C:\Emulation\Musik\&lt;tab name&gt;\ (mp3, m4a, aac, wma, wav, flac).
+    /// Order: tab folder -> "_Allgemein" -> Playnite default music.
+    /// One own, preloaded player per folder: on tab change it cross-fades immediately, on switching back
+    /// the track continues at the same position (no loading pause, even with long files).
+    /// Pauses while a game/an app/a trailer runs and when Playnite is not in the foreground.
     /// </summary>
     internal class MusicPlayer
     {
         public static string Root => LumenPaths.Music;
-        public static string DefaultTrack; // Playnite-Standardmusik (Default-Theme)
+        public static string DefaultTrack; // Playnite default music (default theme)
         public static MusicPlayer Current;
         private static readonly string[] Ext = { ".mp3", ".m4a", ".aac", ".wma", ".wav", ".flac" };
         private static readonly Random rnd = new Random();
@@ -50,7 +50,7 @@ namespace ConsoleHub
                 if (window != null)
                 {
                     window.Activated += (s, e) => { m.windowPaused = false; m.Kick(); };
-                    // eigene Hub-Fenster (Hauptmenü, Overlays) zählen nicht als "Playnite verlassen"
+                    // own hub windows (main menu, overlays) do not count as "leaving Playnite"
                     window.Deactivated += (s, e) => window.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (Native.ForegroundPid() == System.Diagnostics.Process.GetCurrentProcess().Id) return;
@@ -58,13 +58,13 @@ namespace ConsoleHub
                     }), DispatcherPriority.Background);
                 }
                 m.TabChanged(vm);
-                // alle Reiter-Ordner vorladen, damit der erste Wechsel ohne Ladepause klappt
+                // preload all tab folders so the first switch works without a loading pause
                 m.fade.Dispatcher.BeginInvoke(new Action(m.PreloadAll), DispatcherPriority.ApplicationIdle);
             }
             catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, L.T("Music")); }
         }
 
-        /// <summary>Ordner je Reiter anlegen (Name = Reitername), damit eigene Titel nur hineingelegt werden müssen.</summary>
+        /// <summary>Create a folder per tab (name = tab name) so own tracks only need to be dropped in.</summary>
         public static void EnsureFolders(IEnumerable<string> tabNames)
         {
             try
@@ -92,8 +92,8 @@ namespace ConsoleHub
             catch { return new List<string>(); }
         }
 
-        /// <summary>Ordner/Titel für einen Reiter: eigener Ordner -> _Allgemein -> Standardmusik.</summary>
-        /// <summary>3.0: Musik eines bestimmten Kanals (Hauptmenü, Welt, Konsole) – unabhängig vom Filter.</summary>
+        /// <summary>Folder/track for a tab: own folder -> _Allgemein -> default music.</summary>
+        /// <summary>3.0: music of a specific channel (main menu, world, console) – independent of the filter.</summary>
         public void PlayChannel(string name)
         {
             try { active = Resolve(name); Kick(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Music channel"); }
@@ -120,7 +120,7 @@ namespace ConsoleHub
                 c.P.MediaFailed += (s, e) => { if (cc.Files.Count > 1) NextTrack(cc); };
                 channels[key] = c;
             }
-            // Titelliste aktualisieren (neue Dateien), laufenden Titel behalten
+            // refresh the track list (new files), keep the running track
             var current = c.Files.Count > 0 ? c.Files[c.Index % c.Files.Count] : null;
             if (!c.Files.OrderBy(f => f).SequenceEqual(files))
             {
@@ -170,7 +170,7 @@ namespace ConsoleHub
             fade.Start();
         }
 
-        /// <summary>Aktiven Kanal ein-, alle anderen ausblenden (~0,4 s); ausgeblendete pausieren und behalten ihre Position.</summary>
+        /// <summary>Fade the active channel in, all others out (~0.4 s); faded-out ones pause and keep their position.</summary>
         private void FadeStep()
         {
             var step = Math.Max(0.01, volume / 12);

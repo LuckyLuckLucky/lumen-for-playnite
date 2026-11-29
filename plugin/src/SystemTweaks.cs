@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     // ============================================================================================
-    //  D3 – Bildschirm (Auflösung/Bildrate), HDR, Audio-Ausgabe
+    //  D3 – Display (resolution/refresh rate), HDR, audio output
     // ============================================================================================
     internal static class Display
     {
@@ -52,7 +52,7 @@ namespace ConsoleHub
             return r.OrderByDescending(x => x.W * x.H).ThenByDescending(x => x.Hz).ToList();
         }
 
-        /// <summary>Vorübergehend umschalten (nicht dauerhaft gespeichert).</summary>
+        /// <summary>Switch temporarily (not saved permanently).</summary>
         public static bool Set(int w, int h, int hz)
         {
             var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf(typeof(DEVMODE)) };
@@ -62,7 +62,7 @@ namespace ConsoleHub
             return ChangeDisplaySettingsEx(null, ref dm, IntPtr.Zero, 0x4 /*CDS_FULLSCREEN*/, IntPtr.Zero) == 0;
         }
 
-        /// <summary>Zurück zu den in Windows gespeicherten Werten.</summary>
+        /// <summary>Back to the values stored in Windows.</summary>
         public static void Reset() => ChangeDisplaySettings(IntPtr.Zero, 0);
     }
 
@@ -92,7 +92,7 @@ namespace ConsoleHub
             return b;
         }
 
-        /// <summary>null = kein HDR-fähiger Bildschirm.</summary>
+        /// <summary>null = no HDR-capable display.</summary>
         public static bool? Enabled()
         {
             try
@@ -179,10 +179,10 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>D3 – Einstellungen pro Spiel: beim Start anwenden, beim Beenden zurücksetzen.</summary>
+    /// <summary>D3 – per-game settings: apply on start, reset on exit.</summary>
     internal static class GameSettings
     {
-        public class Entry { public int W, H, Hz; public int Hdr = -1; public string Audio, AudioName; } // Hdr: -1 egal, 0 aus, 1 an
+        public class Entry { public int W, H, Hz; public int Hdr = -1; public string Audio, AudioName; } // Hdr: -1 don't care, 0 off, 1 on
         private static Dictionary<string, Entry> all;
         private static Dictionary<string, Entry> All => all ?? (all = Store.Load<Dictionary<string, Entry>>("spiel-einstellungen.json"));
         private static bool? hdrBefore; private static string audioBefore; private static bool displayChanged;
@@ -195,7 +195,7 @@ namespace ConsoleHub
             var e = Get(g); if (e == null) return;
             try
             {
-                // 3.2: Zustand vorher auf die Platte schreiben (Absturzsicherung), dann aendern
+                // 3.2: write the previous state to disk first (crash protection), then change
                 if (e.W > 0 || e.Hz > 0) { CrashGuard.Mark(s => s.Display = true); displayChanged = Display.Set(e.W, e.H, e.Hz); }
                 if (e.Hdr >= 0) { hdrBefore = Hdr.Enabled(); if (hdrBefore.HasValue && hdrBefore.Value != (e.Hdr == 1)) { CrashGuard.Mark(s => s.Hdr = hdrBefore.Value ? 1 : 0); Hdr.Set(e.Hdr == 1); } else hdrBefore = null; }
                 if (e.Audio != null) { audioBefore = AudioOut.DefaultId(); if (audioBefore != e.Audio) { CrashGuard.Mark(s => s.Audio = audioBefore); AudioOut.SetDefault(e.Audio); } else audioBefore = null; }
@@ -205,7 +205,7 @@ namespace ConsoleHub
 
         public static void Revert()
         {
-            // 3.2: jeder Schritt einzeln - ein Fehler darf die anderen nicht verhindern
+            // 3.2: each step on its own - one failure must not prevent the others
             try { if (displayChanged) { Display.Reset(); displayChanged = false; } } catch { }
             try { if (hdrBefore.HasValue) { Hdr.Set(hdrBefore.Value); hdrBefore = null; } } catch { }
             try { if (audioBefore != null) { AudioOut.SetDefault(audioBefore); audioBefore = null; } } catch { }
@@ -256,7 +256,7 @@ namespace ConsoleHub
     }
 
     // ============================================================================================
-    //  3.1 – Spiel anhalten, solange das Schnellmenü (oder ein Hub-Fenster darüber) offen ist
+    //  3.1 – Pause the game while the quick menu (or a hub window above it) is open
     // ============================================================================================
     internal static class GamePause
     {
@@ -265,7 +265,7 @@ namespace ConsoleHub
         private static readonly List<Process> paused = new List<Process>();
         public static bool Active { get { lock (paused) return paused.Count > 0; } }
 
-        /// <summary>4.0: alle Nachfahren (ganzer Prozessbaum), nicht nur direkte Unterprozesse.</summary>
+        /// <summary>4.0: all descendants (whole process tree), not just direct child processes.</summary>
         private static List<int> Tree(int root)
         {
             var children = new Dictionary<int, List<int>>();
@@ -285,7 +285,7 @@ namespace ConsoleHub
             return ids;
         }
 
-        /// <summary>Prozess und seinen ganzen Prozessbaum einfrieren: keine Eingaben, kein Weiterlaufen, kein Ton.</summary>
+        /// <summary>Freeze a process and its whole process tree: no input, no further running, no sound.</summary>
         public static void Pause(int pid)
         {
             if (Active || pid <= 0 || pid == Process.GetCurrentProcess().Id) return;
@@ -329,7 +329,7 @@ namespace ConsoleHub
     }
 
     // ============================================================================================
-    //  D6 – Nicht stören beim Spielen
+    //  D6 – Do not disturb while playing
     // ============================================================================================
     internal static class DoNotDisturb
     {
@@ -345,7 +345,7 @@ namespace ConsoleHub
                 using (var k = Registry.CurrentUser.CreateSubKey(ToastKey))
                 {
                     toastBefore = k.GetValue("ToastEnabled");
-                    var tb = toastBefore is int ti ? ti : -1;   // -1 = Wert existierte nicht
+                    var tb = toastBefore is int ti ? ti : -1;   // -1 = value did not exist
                     CrashGuard.Mark(s => { s.Dnd = true; s.Toast = tb; });
                     k.SetValue("ToastEnabled", 0, RegistryValueKind.DWord);
                 }
@@ -359,7 +359,7 @@ namespace ConsoleHub
                 {
                     schemeBefore = m.Value;
                     CrashGuard.Mark(s => s.Scheme = m.Value);
-                    Run("powercfg", "/setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"); // Höchstleistung (falls vorhanden)
+                    Run("powercfg", "/setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"); // high performance (if available)
                 }
             }
             catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Do not disturb: power plan"); }
@@ -382,7 +382,7 @@ namespace ConsoleHub
             CrashGuard.Mark(s => { s.Dnd = false; s.Toast = -1; s.Scheme = null; });
         }
 
-        /// <summary>Nach einem Absturz: Werte aus lumen-zustand.json zurueckstellen.</summary>
+        /// <summary>After a crash: restore values from lumen-zustand.json.</summary>
         internal static void Restore(int toast, string scheme)
         {
             try
@@ -406,7 +406,7 @@ namespace ConsoleHub
     }
 
     // ============================================================================================
-    //  D7 – Discord-Status (lokale Discord-Schnittstelle, eigene Application-ID in Konten.json)
+    //  D7 – Discord status (local Discord interface, own application ID in Konten.json)
     // ============================================================================================
     internal static class DiscordPresence
     {
@@ -431,7 +431,7 @@ namespace ConsoleHub
                         var activity = new Dictionary<string, object>
                         {
                             { "details", g.Name }, { "state", L.T("on ") + Duplicates.Console(g) },
-                            { "status_display_type", 2 },   // 3.3: im Status "Spielt <Spielname>" (details) statt nur des App-Namens
+                            { "status_display_type", 2 },   // 3.3: in the status "Playing <game name>" (details) instead of just the app name
                             { "timestamps", new Dictionary<string, object> { { "start", DateTimeOffset.UtcNow.ToUnixTimeSeconds() } } },
                         };
                         if (cover != null) activity["assets"] = new Dictionary<string, object> { { "large_image", cover }, { "large_text", g.Name } };
@@ -494,7 +494,7 @@ namespace ConsoleHub
     }
 
     // ============================================================================================
-    //  D8 – Profile (eigene Favoriten, Altersfreigabe-Filter, Spielzeit in der Statistik)
+    //  D8 – Profiles (own favourites, age-rating filter, play time in the statistics)
     // ============================================================================================
     internal static class Profiles
     {
@@ -533,7 +533,7 @@ namespace ConsoleHub
             try
             {
                 var db = Api.Database;
-                // Favoriten des bisherigen Profils merken, die des neuen setzen
+                // remember the favourites of the previous profile, set those of the new one
                 s.ActiveProfileData.Favorites = db.Games.Where(g => g.Favorite).Select(g => g.Id).ToList();
                 s.ActiveProfile = name;
                 var fav = new HashSet<Guid>(s.ActiveProfileData.Favorites);
@@ -548,8 +548,8 @@ namespace ConsoleHub
         }
     }
     // ============================================================================================
-    //  3.2 – Absturzsicherung: Aenderungen am System (Nicht stoeren, Energiesparplan, Aufloesung, HDR, Ton, angehaltenes Spiel)
-    //  stehen in lumen-zustand.json, solange sie gelten; beim naechsten Start von Lumen werden sie zurueckgestellt.
+    //  3.2 – Crash protection: changes to the system (do not disturb, power plan, resolution, HDR, sound, paused game)
+    //  are stored in lumen-zustand.json while they apply; at the next start of Lumen they are restored.
     // ============================================================================================
     internal static class CrashGuard
     {

@@ -14,13 +14,13 @@ using System.Windows.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>C4 – Erfolge-Zentrale: alle Quellen (Steam, eigenständige Spiele, RetroAchievements) in einer Übersicht.</summary>
+    /// <summary>C4 – Achievements centre: all sources (Steam, standalone games, RetroAchievements) in one overview.</summary>
     internal static class AchievementCenter
     {
         internal static IPlayniteAPI Api;
 
-        // 4.0 (P01): nur vorhandene Erfolgs-Dateien lesen (statt File.Exists für jedes der ~3.500 Spiele) und
-        // geparste Dateien nach Änderungszeit zwischenspeichern -> erneutes Öffnen liest nur Geändertes
+        // 4.0 (P01): read only existing achievement files (instead of File.Exists for each of the ~3,500 games) and
+        // cache parsed files by modification time -> reopening reads only what changed
         private static readonly Dictionary<Guid, Tuple<DateTime, MoreData.AchSet>> cache = new Dictionary<Guid, Tuple<DateTime, MoreData.AchSet>>();
 
         private static List<Tuple<Game, MoreData.AchSet>> All()
@@ -43,7 +43,7 @@ namespace ConsoleHub
             return r;
         }
 
-        /// <summary>Freigeschaltete Erfolge je Spiel (nur Spiele mit Erfolgen) - aus dem Zwischenspeicher.</summary>
+        /// <summary>Unlocked achievements per game (only games with achievements) - from the cache.</summary>
         public static Dictionary<Guid, int> UnlockedPerGame()
         {
             var d = new Dictionary<Guid, int>();
@@ -51,7 +51,7 @@ namespace ConsoleHub
             return d;
         }
 
-        /// <summary>Zwischenspeicher im Hintergrund füllen (nach dem Start), damit das erste Öffnen nicht ruckelt.</summary>
+        /// <summary>Fill the cache in the background (after startup) so the first opening does not stutter.</summary>
         public static void Warm() { try { All(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Preload achievements"); } }
 
         private static Action mainClosed;
@@ -117,7 +117,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>C3 – Erfolgs-Einblendung während eigenständige Spiele laufen (prüft alle paar Sekunden die Spielstände).</summary>
+    /// <summary>C3 – Achievement pop-up while standalone games run (checks the saves every few seconds).</summary>
     internal class AchievementWatcher
     {
         private readonly LocalAchievements local;
@@ -165,7 +165,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Kleine Einblendung unten rechts (stiehlt keinen Fokus).</summary>
+    /// <summary>Small pop-up at the bottom right (does not steal focus).</summary>
     internal static class Toast
     {
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int i);
@@ -183,7 +183,7 @@ namespace ConsoleHub
 
         private static void Pop(string glyph, string head, string title, string sub, string iconUrl, bool sound)
         {
-            // 4.0 (X2): nur über laufenden Spielen "immer im Vordergrund"; sonst Playnite als Besitzer (bleibt über Playnite, nicht über anderen Programmen)
+            // 4.0 (X2): "always on top" only above running games; otherwise Playnite as owner (stays above Playnite, not above other programs)
             var overGame = HubOverlay.GameRunning();
             var w = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = overGame, ShowInTaskbar = false, ShowActivated = false, Focusable = false, SizeToContent = SizeToContent.WidthAndHeight };
             var b = new Border { CornerRadius = new CornerRadius(Tokens.RadiusL), Background = HubOverlay.PanelBrush, Padding = new Thickness(16, 14, 24, 14), Margin = new Thickness(20), MaxWidth = 560, Effect = new DropShadowEffect { BlurRadius = 30, ShadowDepth = 0, Opacity = 0.6 } };
@@ -205,7 +205,7 @@ namespace ConsoleHub
                 SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x00000080 | 0x00000020); // NOACTIVATE | TOOLWINDOW | TRANSPARENT
                 if (!overGame)
                 {
-                    // Besitzer nur auf Win32-Ebene (wie HubOverlay) - ein WPF-Owner würde Playnites Abdunklung auslösen
+                    // owner only on the Win32 level (like HubOverlay) - a WPF owner would trigger Playnite's dimming
                     try { var pw = HubOverlay.PlayniteWindow(); var hp = pw == null ? IntPtr.Zero : new WindowInteropHelper(pw).Handle; if (hp != IntPtr.Zero) SetWindowLong(h, -8, hp.ToInt32()); } catch { }
                 }
             };

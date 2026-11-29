@@ -11,10 +11,10 @@ using System.Threading.Tasks;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Überwacht den Spiele-Ordner live:
-    ///  - neue/umbenannte Dateien  -> Playnites eigener Emulations-Scan nur für das betroffene System
-    ///  - gelöschte Dateien        -> Spiel wird als "nicht installiert" markiert (Statistiken bleiben erhalten)
-    /// Während ein Spiel läuft, wird nichts gescannt (kein Fokus-Klau), sondern danach nachgeholt.
+    /// Watches the games folder live:
+    ///  - new/renamed files        -> Playnite's own emulation scan only for the affected system
+    ///  - deleted files            -> game is marked "not installed" (statistics are kept)
+    /// While a game is running nothing is scanned (no focus stealing); it is caught up afterwards.
     /// </summary>
     internal class LibraryWatcher : IDisposable
     {
@@ -33,9 +33,9 @@ namespace ConsoleHub
         private DateTime lastEvent = DateTime.MinValue;
         private int running;
         private const int QuietMs = 8000;
-        /// <summary>Etwas im ROM-Ordner hat sich geändert (z. B. für die Format-Umwandlung).</summary>
+        /// <summary>Something in the ROM folder changed (e.g. for the format conversion).</summary>
         public event Action Activity;
-        /// <summary>Vorübergehend keine Scans/Markierungen (z. B. während ein Spielordner gepackt wird).</summary>
+        /// <summary>Temporarily no scans/markings (e.g. while a game folder is being packed).</summary>
         public volatile bool Paused;
 
         private readonly LibraryMaintenance maintenance;
@@ -111,8 +111,8 @@ namespace ConsoleHub
 
         public void FlushPending() => timer.Change(3000, Timeout.Infinite);
 
-        /// <summary>Beim Start: hängt Playnites eigenes Start-Update (z. B. wartet ein anderes Plugin auf Eingabe),
-        /// werden neue ROMs trotzdem über den eigenen Scan aufgenommen.</summary>
+        /// <summary>At startup: if Playnite's own startup update hangs (e.g. another plugin waits for input),
+        /// new ROMs are still picked up via the own scan.</summary>
         private Timer startupTimer;
 
         public void StartupSafetyNet()
@@ -142,7 +142,7 @@ namespace ConsoleHub
             if (Interlocked.Exchange(ref running, 1) == 1) { timer.Change(5000, Timeout.Infinite); return; }
             try
             {
-                if (gameRunning()) { return; } // nach Spielende über FlushPending
+                if (gameRunning()) { return; } // after the game ends via FlushPending
                 if (Paused) { timer.Change(10000, Timeout.Infinite); return; }
                 List<Guid> scanners; bool full; bool sweep; string reason;
                 lock (sync)
@@ -181,7 +181,7 @@ namespace ConsoleHub
             finally { Interlocked.Exchange(ref running, 0); }
         }
 
-        /// <summary>Zusammenführen, Startbefehle prüfen, fehlende Dateien als nicht installiert markieren.</summary>
+        /// <summary>Merge, check launch commands, mark missing files as not installed.</summary>
         public void SweepMissing() => maintenance.Run();
 
         public void Dispose()
@@ -191,10 +191,10 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Zugriff auf Playnites internen Emulations-Scan (identisch zu "Bibliothek aktualisieren").</summary>
+    /// <summary>Access to Playnite's internal emulation scan (identical to "Update library").</summary>
     internal static class PlayniteInternals
     {
-        /// <summary>true = Playnites Scan wurde ausgeführt; false = Playnite blockiert gerade neue Spiele.</summary>
+        /// <summary>true = Playnite's scan was run; false = Playnite is currently blocking new games.</summary>
         public static bool IsBlocked(IPlayniteAPI api)
         {
             try
@@ -216,7 +216,7 @@ namespace ConsoleHub
             if (model == null) throw new InvalidOperationException("MainModel not available");
             var mt = model.GetType();
             var disp = api.MainView.UIDispatcher;
-            // nicht parallel zu einem laufenden Update starten (max. 60 s warten)
+            // do not start in parallel to a running update (wait max. 60 s)
             var progress = mt.GetProperty("ProgressActive");
             var allowed = mt.GetProperty("GameAdditionAllowed");
             int waited = 0;

@@ -17,10 +17,10 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Ergänzt PC-Spiele aus dem öffentlichen Steam-Shop (kein Konto nötig):
-    /// Beschreibung, Genres, Entwickler, Publisher, Features, Erscheinungsdatum, Wertung, Steam-Link,
-    /// Hochformat-Cover (wenn fehlend/defekt), Hintergrund, Logo und Trailer (HLS -> 720p MP4 per ffmpeg).
-    /// Nur leere Felder werden gefüllt. AppId-Zuordnung über den Namen (gecacht in steam-appids.txt).
+    /// Completes PC games from the public Steam store (no account needed):
+    /// description, genres, developer, publisher, features, release date, rating, Steam link,
+    /// portrait cover (when missing/broken), background, logo and trailer (HLS -> 720p MP4 via ffmpeg).
+    /// Only empty fields are filled. AppId mapping by name (cached in steam-appids.txt).
     /// </summary>
     internal class SteamEnricher
     {
@@ -64,14 +64,14 @@ namespace ConsoleHub
             YouTubeTrailers(stop);
         }
 
-        /// <summary>Node.js als JavaScript-Laufzeit für yt-dlp (sonst fehlen viele YouTube-Formate).</summary>
+        /// <summary>Node.js as JavaScript runtime for yt-dlp (otherwise many YouTube formats are missing).</summary>
         private static string JsRuntime()
         {
             var node = Path.Combine(Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe");
             return File.Exists(node) ? "--js-runtimes \"node:" + node + "\" " : "";
         }
 
-        // ---------- Trailer von YouTube (Konsolenspiele u. a., über yt-dlp von Extra Metadata Loader) ----------
+        // ---------- Trailers from YouTube (console games etc., via yt-dlp from Extra Metadata Loader) ----------
         private void YouTubeTrailers(CancellationToken stop)
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -79,7 +79,7 @@ namespace ConsoleHub
             var ff = TrailerCompressor.Ffmpeg();
             if (!File.Exists(ytdlp) || ff == null || ff.IndexOf("Free Download Manager", StringComparison.OrdinalIgnoreCase) >= 0) { rep.Line("YouTube trailers: yt-dlp/ffmpeg not found"); return; }
             var ledger = Path.Combine(Path.GetDirectoryName(cacheFile), "youtube-versucht.txt");
-            // Versuch merken (Id|Datum); ohne Erfolg nach 7 Tagen erneut versuchen (YouTube ändert sich ständig)
+            // remember the attempt (id|date); if unsuccessful try again after 7 days (YouTube changes constantly)
             var tried = new HashSet<string>((File.Exists(ledger) ? File.ReadAllLines(ledger) : new string[0])
                 .Select(l => l.Split('|')).Where(p => p.Length >= 2 && (DateTime.TryParseExact(p[1], "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var d) && (DateTime.Now - d).TotalDays < 7))
                 .Select(p => p[0]));
@@ -104,14 +104,14 @@ namespace ConsoleHub
                     using (var p = Process.Start(psi))
                     {
                         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
-                        // keine Ausgabe umleiten: sonst kann ein hängender Kindprozess das Lesen endlos blockieren
+                        // do not redirect output: otherwise a hanging child process can block reading forever
                         if (!p.WaitForExit(150000)) { try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }); } catch { } p.WaitForExit(10000); }
                     }
                     var got = tmpBase + ".mp4";
                     if (File.Exists(got) && new FileInfo(got).Length > 300 * 1024)
                     {
                         var target = Path.Combine(dir, "VideoTrailer.mp4");
-                        if (File.Exists(target)) File.Delete(target); // Bilder-Clip durch echten Trailer ersetzen
+                        if (File.Exists(target)) File.Delete(target); // replace image clip with the real trailer
                         File.Move(got, target);
                         try { File.AppendAllText(trailerLedger, target + "|" + new FileInfo(target).Length + Environment.NewLine); } catch { }
                         ok++;
@@ -132,7 +132,7 @@ namespace ConsoleHub
         {
             if (g.PluginId == SteamPlugin && Regex.IsMatch(g.GameId ?? "", @"^\d+$")) return g.GameId;
             if (cache.TryGetValue(g.Name, out var c) && c != "0") return c;
-            if (c == "0" && cache.ContainsKey(g.Name + "#2")) return null; // zweiter Versuch schon erfolglos
+            if (c == "0" && cache.ContainsKey(g.Name + "#2")) return null; // second attempt already unsuccessful
             string found = null;
             try
             {
@@ -166,8 +166,8 @@ namespace ConsoleHub
         private static List<string> Words(string s) => Regex.Split((s ?? "").ToLowerInvariant().Replace("&", " and "), "[^a-z0-9]+").Where(w => w.Length > 0 && w != "the" && w != "a" && w != "of").ToList();
 
         /// <summary>
-        /// Teilübereinstimmung: alle Wörter des einen Namens stecken im anderen (z. B. "TOEM" ~ "TOEM: A Photo Adventure",
-        /// "Portal 2 Stories: Mel" ~ "Portal Stories: Mel"). Zahlen müssen passen (keine Fortsetzung), keine DLC/Soundtracks.
+        /// Partial match: all words of one name are in the other (e.g. "TOEM" ~ "TOEM: A Photo Adventure",
+        /// "Portal 2 Stories: Mel" ~ "Portal Stories: Mel"). Numbers must match (no sequel), no DLC/soundtracks.
         /// </summary>
         private static bool Contains(string game, string result)
         {
@@ -175,10 +175,10 @@ namespace ConsoleHub
             var gw = Words(game); var rw = Words(result);
             if (gw.Count == 0 || rw.Count == 0) return false;
             bool Num(string w) => w.All(char.IsDigit);
-            if (rw.Where(Num).Any(n => !gw.Contains(n))) return false;          // Ergebnis hat eine Zahl, die das Spiel nicht hat
+            if (rw.Where(Num).Any(n => !gw.Contains(n))) return false;          // result has a number the game does not have
             var rWords = rw.Where(w => !Num(w)).ToList(); var gWords = gw.Where(w => !Num(w)).ToList();
-            if (rWords.Count >= 2 && rWords.All(gw.Contains)) return true;    // Ergebnis-Name steckt im Spielnamen
-            if (gWords.Count >= 1 && gw.All(rw.Contains) && rw.Count <= gw.Count + 4) return true; // Spielname steckt im Ergebnis
+            if (rWords.Count >= 2 && rWords.All(gw.Contains)) return true;    // result name is contained in the game name
+            if (gWords.Count >= 1 && gw.All(rw.Contains) && rw.Count <= gw.Count + 4) return true; // game name is contained in the result
             return false;
         }
 
@@ -190,7 +190,7 @@ namespace ConsoleHub
             return x.Length >= 4 && x == y;
         }
 
-        // ---------- Daten ----------
+        // ---------- Data ----------
         private List<string> Enrich(Game g, string appid, ref int trailers)
         {
             var done = new List<string>();
@@ -225,7 +225,7 @@ namespace ConsoleHub
                 links.Insert(0, new Link(L.T("Steam store"), store));
                 g.Links = new ObservableCollection<Link>(links); done.Add("Link");
             }
-            // Cover: fehlend oder Datei kaputt -> Steam-Hochformat
+            // cover: missing or file broken -> Steam portrait
             if (!FileOk(g.CoverImage))
             {
                 var f = Download(Cdn + appid + "/library_600x900_2x.jpg", g.Id) ?? Download(Cdn + appid + "/library_600x900.jpg", g.Id);
@@ -237,7 +237,7 @@ namespace ConsoleHub
                 if (f != null) { g.BackgroundImage = f; done.Add(L.T("Background")); }
             }
             db.Games.Update(g);
-            // Logo für die Detailansicht
+            // logo for the details view
             var extra = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", g.Id.ToString());
             var logo = Path.Combine(extra, "Logo.png");
             if (!File.Exists(logo))
@@ -287,7 +287,7 @@ namespace ConsoleHub
             finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
         }
 
-        // ---------- Hilfen ----------
+        // ---------- Helpers ----------
         private bool FileOk(string dbPath)
         {
             if (string.IsNullOrEmpty(dbPath)) return false;

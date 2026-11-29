@@ -10,10 +10,10 @@ using System.Text;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Verwaltet die Reiter (Filter-Voreinstellungen) oben im Vollbild:
-    /// Zuletzt gespielt | Alle Spiele | PC | je Konsole (nach Marke, neueste zuerst) | Apps | Favoriten
-    /// Konsolen-Reiter gibt es nur für Konsolen mit installierten Spielen – neue Konsolen erscheinen automatisch.
-    /// Die früheren Sammel-Reiter (Nintendo, PlayStation, Xbox, Retro) werden nur ausgeblendet, nicht gelöscht.
+    /// Manages the tabs (filter presets) at the top of fullscreen:
+    /// Recently played | All games | PC | per console (by brand, newest first) | Apps | Favourites
+    /// Console tabs exist only for consoles with installed games – new consoles appear automatically.
+    /// The earlier group tabs (Nintendo, PlayStation, Xbox, Retro) are only hidden, not deleted.
     /// </summary>
     internal class ConsoleTabs
     {
@@ -26,7 +26,7 @@ namespace ConsoleHub
         private readonly IPlayniteAPI api;
         private readonly Reporter rep;
 
-        /// <summary>Auswahl im Dropdown "Konsole" (2.0): Alle, PC, je Konsole, Apps – nur mit installierten Spielen.</summary>
+        /// <summary>Selection in the "Console" dropdown (2.0): All, PC, per console, Apps – only with installed games.</summary>
         public class Choice { public Guid Id; public string Name; public FilterPresetSettings Settings; public int Count; public string Short; }
         public static List<Choice> Choices = new List<Choice>();
         public static event Action ChoicesChanged;
@@ -51,9 +51,9 @@ namespace ConsoleHub
                 var db = api.Database;
                 var installed = db.Games.Where(g => g.IsInstalled && !g.Hidden).ToList();
                 int CountFor(ICollection<Guid> ids) => installed.Count(g => g.PlatformIds != null && g.PlatformIds.Any(ids.Contains));
-                // Konsolen-Reiter: nur Spiele aus Playnites eigener Bibliothek (Emulation). PC-Spiele von Steam & Co. führen in ihren
-                // Metadaten oft zusätzlich Konsolen (z. B. "Switch 2, PS5") – die sollen keine Konsolen-Reiter erzeugen. Gezählt wird nur,
-                // was über einen Emulator startet.
+                // console tabs: only games from Playnite's own library (emulation). PC games from Steam & co. often list consoles in their
+                // metadata as well (e.g. "Switch 2, PS5") – those must not create console tabs. Only what starts through an emulator
+                // is counted.
                 int CountConsole(ICollection<Guid> ids) => installed.Count(g => g.PluginId == Guid.Empty && g.PlatformIds != null && g.PlatformIds.Any(ids.Contains) &&
                                                                                g.GameActions != null && g.GameActions.Any(x => x.Type == GameActionType.Emulator));
 
@@ -78,13 +78,13 @@ namespace ConsoleHub
                     order.Add(pc);
                     if (pcVisible) choices.Add(new Choice { Id = pc, Name = "PC", Short = "PC", Settings = Platforms(pcIds), Count = CountFor(pcIds) });
 
-                    // Konsolen einzeln, nach Marke und Generation
+                    // consoles individually, by brand and generation
                     foreach (var c in byInfo.Where(x => x.info != PlatformInfo.Pc && x.info != PlatformInfo.Apps && x.info.Short != null)
                                             .OrderBy(x => x.info.Order).ThenBy(x => x.info.Short))
                     {
                         var id = TabId(c.info.Key);
                         var visible = CountConsole(c.ids) > 0;
-                        if (!visible && db.FilterPresets[id] == null) continue; // nie benutzte Konsolen gar nicht erst anlegen
+                        if (!visible && db.FilterPresets[id] == null) continue; // do not create never-used consoles at all
                         var cs = Platforms(c.ids);
                         cs.Library = new IdItemFilterItemProperties(new List<Guid> { Guid.Empty });
                         Upsert(id, c.info.Short, visible, cs, SortOrder.Name, SortOrderDirection.Ascending);
@@ -92,7 +92,7 @@ namespace ConsoleHub
                         if (visible) choices.Add(new Choice { Id = id, Name = c.info.Short, Short = c.info.Short, Settings = cs, Count = CountConsole(c.ids) });
                     }
 
-                    // frühere Sammel-Reiter ausblenden (bleiben erhalten -> umkehrbar)
+                    // hide earlier group tabs (they are kept -> reversible)
                     foreach (var name in OldGroups)
                     {
                         var old = db.FilterPresets.FirstOrDefault(x => x.Name == name);
@@ -118,7 +118,7 @@ namespace ConsoleHub
                     Upsert(MostPlayedId, "Meistgespielt", false, new FilterPresetSettings { IsInstalled = true }, SortOrder.Playtime, SortOrderDirection.Descending);
                     order.Add(MostPlayedId);
                 }
-                // alle übrigen Voreinstellungen ebenfalls aus der Schnellauswahl (LB/RB gehören jetzt den Dropdowns)
+                // all other presets also out of the quick selection (LB/RB now belong to the dropdowns)
                 foreach (var other in db.FilterPresets.Where(x => x.ShowInFullscreeQuickSelection).ToList())
                 { other.ShowInFullscreeQuickSelection = false; db.FilterPresets.Update(other); }
                 SetOrder(order);
@@ -132,7 +132,7 @@ namespace ConsoleHub
         private static FilterPresetSettings Platforms(List<Guid> ids) =>
             new FilterPresetSettings { IsInstalled = true, Platform = new IdItemFilterItemProperties(ids.Count > 0 ? ids : new List<Guid> { Guid.NewGuid() }) };
 
-        /// <summary>Reihenfolge der Reiter in Playnites (interner) Einstellung setzen; übrige Voreinstellungen bleiben dahinter.</summary>
+        /// <summary>Set the order of the tabs in Playnite's (internal) setting; other presets stay behind them.</summary>
         private void SetOrder(List<Guid> wanted)
         {
             try
@@ -178,7 +178,7 @@ namespace ConsoleHub
         private void Apply(FilterPreset p, string name, bool quick, FilterPresetSettings s, SortOrder sort, SortOrderDirection dir, bool isNew)
         {
             var db = api.Database;
-            quick = false; // 2.0: Auswahl über die Dropdowns "Konsole"/"Liste" statt Reiter
+            quick = false; // 2.0: selection via the "Console"/"List" dropdowns instead of tabs
             var changed = isNew || p.Name != name || p.ShowInFullscreeQuickSelection != quick || p.SortingOrder != sort ||
                           p.SortingOrderDirection != dir || !SameSettings(p.Settings, s);
             if (!changed) return;

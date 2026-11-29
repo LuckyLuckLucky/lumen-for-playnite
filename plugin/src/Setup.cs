@@ -131,7 +131,7 @@ namespace ConsoleHub
             var s = HubSettings.Current;
             var rows = new List<OverlayItem>
             {
-                Choice("", "Language / Sprache", new[] { "en", "de" }, () => L.German ? "de" : "en", v => { s.Language = v; L.Reset(); }, v => v == "de" ? "Deutsch" : "English",
+                Choice("", L.Translated ? L.T("Language") + " / Language" : "Language", L.Languages.Select(x => x[0]).ToArray(), () => L.Lang, v => { s.Language = v; L.Reset(); }, v => L.LanguageName(v),
                        L.T("Applies to the next page"))
             };
             PageOf(L.T("Welcome to Lumen"), L.T("Lumen turns Playnite into a console. A few quick questions – every answer can be changed later in Settings."), rows, L.T("Let's go"));

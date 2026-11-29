@@ -13,9 +13,9 @@ using System.Windows.Media.Animation;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 3.0 – Welten: PC · Emulation · Recompilation · Apps. Eine Welt ist eine Ansicht über dieselbe Bibliothek
-    /// (Filter-Kombination Welt + Konsole + Liste). Neue Welten = ein weiterer Eintrag in <see cref="All"/>.
-    /// Startbildschirm → Hauptmenü (3D-Bühne) → [Emulation: Konsolenwahl] → Regal. Ⓑ im Regal führt eine Ebene zurück.
+    /// 3.0 – Worlds: PC · Emulation · Recompilation · Apps. A world is a view over the same library
+    /// (filter combination world + console + list). New worlds = one more entry in <see cref="All"/>.
+    /// Boot screen → main menu (3D stage) → [Emulation: console select] → shelf. Ⓑ on the shelf goes one level back.
     /// </summary>
     internal static class Worlds
     {
@@ -40,7 +40,7 @@ namespace ConsoleHub
         /// <summary>P2: rebuild the main menu next time (world visibility or app choice changed).</summary>
         public static void Invalidate() { libChanged = true; }
 
-        // ---------------- Spiele je Welt ----------------
+        // ---------------- Games per world ----------------
         /// <summary>World a game belongs to ("pc", "emu", "recomp", "apps"), the same rules as GamesOf (installed state ignored).</summary>
         internal static string WorldOf(Game g) => GameMedia.IsApp(g) ? "apps" : Recompilations.Is(g) ? "recomp" : Emulated(g) ? "emu" : "pc";
         private static bool Emulated(Game g) => (g.GameActions?.Any(a => a.Type == GameActionType.Emulator) ?? false) && !Recompilations.Is(g);
@@ -77,14 +77,14 @@ namespace ConsoleHub
 
         private static string Bg(Game g) => g == null ? null : GameMedia.Background(g) ?? GameMedia.Full(g.CoverImage);
 
-        // ---------------- Hauptmenü ----------------
+        // ---------------- Main menu ----------------
         public static void ShowMainMenu(string select = null)
         {
             try
             {
                 var swTotal = System.Diagnostics.Stopwatch.StartNew();
                 PrefetchConsoles();   // 4.0 S5d: console list ready before Ⓐ on Emulation
-                // 4.0 (P01): Bibliothek seit dem letzten Aufbau unveraendert -> Buehne sofort wiederverwenden, ohne die Eintraege neu zu berechnen
+                // 4.0 (P01): library unchanged since the last build -> reuse the stage at once, without recomputing the entries
                 if (!libSubscribed && Api != null)
                 {
                     libSubscribed = true;
@@ -114,7 +114,7 @@ namespace ConsoleHub
                     if (w.Key == "emu") sub = L.T($"{games.Select(x => Duplicates.Console(x)).Distinct().Count()} consoles · {games.Count} games");
                     else if (w.Key == "recomp") sub = L.T($"{games.Count(x => x.IsInstalled)} ready to play · {games.Count} projects");
                     else sub = L.T($"{games.Count} {(w.Key == "apps" ? "Apps" : "games")}");
-                    // 3.1: Hardware statt Cover – PC-Tower (immer gleich), wechselnde Konsole, Server, Tablet
+                    // 3.1: hardware instead of covers – PC tower (always the same), changing console, server, tablet
                     string hw = w.Key == "pc" ? "pc" : w.Key == "recomp" ? (Hardware.FileFor("_hub", "recomp") != null ? "recomp" : "server") : w.Key == "apps" ? "apps"
                               : Hardware.FileFor("_hub", "emu") != null ? "emu" : "console:" + MenuConsole(games).Key;   // R7: owner - Emulation = retro TV + console (_hub\emu.glb), not the last used console
                     if (w.Key == "emu") info = MenuConsole(games);
@@ -128,7 +128,7 @@ namespace ConsoleHub
                 var idx = Math.Max(0, items.FindIndex(i => i.Key == (select ?? HubSettings.Current.LastWorld)));
                 menuOpen = true;
                 var msItems = swTotal.ElapsedMilliseconds;
-                // 3.3: unveraenderte Buehne wiederverwenden (Aufbau ~3 s -> zurueck ins Hauptmenue dauerte so lange)
+                // 3.3: reuse the unchanged stage (build ~3 s -> going back to the main menu took that long)
                 var sig = string.Join("|", items.Select(i => i.Key + "/" + i.Sub + "/" + i.Hint + "/" + i.Hardware + "/" + i.Background + "/" + i.Game?.Id + "/" + i.Info?.Key));
                 if (mainStage != null && sig == mainSig)
                 {
@@ -141,7 +141,7 @@ namespace ConsoleHub
                     if (it.Key == "emu") { ShowConsoles(); return; }
                     Enter(it.Key, null);
                 },
-                null,   // Ⓑ im Hauptmenü: letzte Ebene, keine Wirkung
+                null,   // Ⓑ in the main menu: last level, no effect
                 b =>
                 {
                     if (b == PadButton.X) { menuOpen = false; HubPanels.Settings(BackToMain); return true; }
@@ -186,10 +186,10 @@ namespace ConsoleHub
             }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
-        /// <summary>3.2: Ⓑ in einem vom Hauptmenue geoeffneten Fenster (Einstellungen, Erfolge) fuehrt zurueck ins Hauptmenue - nicht nach einer Aktion.</summary>
+        /// <summary>3.2: Ⓑ in a window opened from the main menu (settings, achievements) leads back to the main menu - not after an action.</summary>
         internal static void BackToMain() { if (HubOverlay.LastCloseByBack) ShowMainMenu(); }
 
-        /// <summary>Konsole für die Emulation im Hauptmenü: wechselt bei jedem Start von Lumen (zufällig unter den Konsolen mit Spielen).</summary>
+        /// <summary>Console for Emulation in the main menu: changes on every Lumen start (random among the consoles with games).</summary>
         private static PlatformInfo menuConsole;
         private static PlatformInfo MenuConsole(List<Game> emu)
         {
@@ -199,7 +199,7 @@ namespace ConsoleHub
             return menuConsole;
         }
 
-        // ---------------- Konsolenwahl (Emulation) ----------------
+        // ---------------- Console select (Emulation) ----------------
         /// <summary>4.0 S5d: console-select items (pure data, no UI) - also prepared in the background while the main menu is shown.</summary>
         private static List<StageItem> ConsoleItems()
         {
@@ -222,11 +222,18 @@ namespace ConsoleHub
                 var games = ids.Count == 1
                     ? (byPlatform.TryGetValue(ids[0], out var one) ? one.ToList() : new List<Game>())
                     : emu.Where(x => x.PlatformIds != null && x.PlatformIds.Any(ids.Contains)).ToList();
-                if (games.Count == 0) continue;
+                if (games.Count == 0)
+                {
+                    // N3: Settings → Interface → "Hide consoles without games" off = every configured console stays selectable
+                    if (HubSettings.Current.HideEmptyConsoles || ids.Count == 0) continue;
+                    var pinfo = PlatformInfo.Of(Api.Database.Platforms.Get(ids[0]) ?? new Platform(c.Name));
+                    items.Add(new StageItem { Key = c.Name, Title = c.Name, Sub = L.T("No games yet"), Info = pinfo, Accent = AccentOf(pinfo), Music = c.Name, Hardware = "console:" + pinfo.Key });
+                    continue;
+                }
                 var g = Showcase(games);
                 var info = InfoOf(g);
                 var bgFile = Bg(g);
-                // 4.0 (P01): Erfolge aus dem Zwischenspeicher der Erfolge-Zentrale statt je Spiel eine Datei zu prüfen (~3.500 Spiele)
+                // 4.0 (P01): achievements from the cache of the achievements centre instead of checking a file per game (~3,500 games)
                 var unlocked = games.Sum(x => ach.TryGetValue(x.Id, out var n) ? n : 0);
                 var withAch = games.Count(x => ach.ContainsKey(x.Id));
                 // 4.0 S5: total playtime per console (whole hours; under one hour not shown)
@@ -264,7 +271,7 @@ namespace ConsoleHub
             if (items.Count == 0) { Enter("emu", null); return; }
             var idx = Math.Max(0, items.FindIndex(i => i.Key == (select ?? HubSettings.Current.LastConsole)));
             menuOpen = true;
-            // 4.0 (P01): unveränderte Konsolen-Bühne wiederverwenden (Aufbau ~2,8 s mit Bildern > 600 ms, wie 3.3 beim Hauptmenü)
+            // 4.0 (P01): reuse the unchanged console stage (build ~2.8 s with images > 600 ms, like 3.3 for the main menu)
             var sig = string.Join("|", items.Select(i => i.Key + "/" + i.Sub + "/" + i.Hint + "/" + i.Hardware + "/" + i.Background + "/" + i.Game?.Id + "/" + i.Info?.Key));
             if (consoleStage != null && sig == consoleSig)
             {
@@ -289,7 +296,7 @@ namespace ConsoleHub
             new Stage3D("LUMEN  ›  MODEL TEST", items, 0, it => ShowModels(keys), () => ShowMainMenu()).Show();
         }
 
-        // ---------------- Betreten / Zurück ----------------
+        // ---------------- Enter / Back ----------------
         public static void Enter(string world, string console)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew(); long t0, t1, t2, t3;
@@ -344,7 +351,21 @@ namespace ConsoleHub
 
         private static void RestoreMusic() => MusicPlayer.Current?.PlayChannel(Library.CurrentConsole);
 
-        /// <summary>Ⓑ im Regal: eine Ebene zurück.</summary>
+        /// <summary>N2: what Playnite opens after the boot screen (Settings → Interface → Start in). Hidden or missing worlds fall back to the main menu.</summary>
+        public static void ShowStart()
+        {
+            var s = HubSettings.Current; var w = s.LastWorld;
+            var ok = s.StartView > 0 && Shown.Any(x => x.Key == w);
+            if (!ok) { ShowMainMenu(); return; }
+            if (w == "emu")
+            {
+                var known = !string.IsNullOrEmpty(s.LastConsole) && Library.ConsoleChoices().Any(c => c.Name == s.LastConsole);
+                if (s.StartView == 2 && known) Enter("emu", s.LastConsole); else ShowConsoles(s.LastConsole);
+            }
+            else Enter(w, null);
+        }
+
+        /// <summary>Ⓑ on the shelf: one level back.</summary>
         private static bool emuNoConsoles;
         public static void Back()
         {
@@ -359,7 +380,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>3.0 – obere Leiste: [Ⓑ ‹ Welt › Konsole]   LB  Alle · Zuletzt · Favoriten …  RB (Reiter mit gleitendem Marker).</summary>
+    /// <summary>3.0 – top bar: [Ⓑ ‹ World › Console]   LB  All · Recent · Favourites …  RB (tabs with sliding marker).</summary>
     public class TopBarControl : PluginUserControl
     {
         private readonly TextBlock crumb = new TextBlock();
@@ -446,7 +467,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>3.0 – Retro-Infos unter dem Titel (nur Emulation): Region, Anleitung, Erfolge.</summary>
+    /// <summary>3.0 – retro info under the title (Emulation only): region, manual, achievements.</summary>
     public class RetroInfoControl : PluginUserControl
     {
         private readonly StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

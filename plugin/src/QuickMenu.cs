@@ -12,7 +12,7 @@ using System.Windows.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>Aktionen, die das Quick-Menü auslöst (implementiert im Plugin).</summary>
+    /// <summary>Actions triggered by the quick menu (implemented in the plugin).</summary>
     internal interface IQuickMenuHost
     {
         string RunningGameName { get; }
@@ -32,7 +32,7 @@ namespace ConsoleHub
         void BackupNow();
     }
 
-    /// <summary>Quick-Menü: Seitenpanel rechts, per Controller (View+Menü halten), Maus oder Tastatur bedienbar.</summary>
+    /// <summary>Quick menu: side panel on the right, operable by controller (hold View+Menu), mouse or keyboard.</summary>
     internal class QuickMenu
     {
         private static CultureInfo De => HubOverlay.De;   // 4.0 S5c
@@ -55,7 +55,7 @@ namespace ConsoleHub
 
         public QuickMenu(IQuickMenuHost host) { this.host = host; }
 
-        // ======================= Aufbau =======================
+        // ======================= Build =======================
         private class Row
         {
             public Border Root; public TextBlock Label, Value, Icon; public Border Bar; public Grid BarHost;
@@ -87,21 +87,21 @@ namespace ConsoleHub
                 Background = HubOverlay.SheetBrush(true), Padding = new Thickness(SheetWidth * 0.3, 44, 56, 30),
                 RenderTransform = new TranslateTransform(60, 0), Opacity = 0
             };
-            // 4.0 (P01): Panel samt Schatten als Bild zwischenspeichern - Ein-/Ausblenden und Verschieben zeichnen den Schatten nicht neu
+            // 4.0 (P01): cache the panel including its shadow as an image - fading in/out and moving do not redraw the shadow
             root.CacheMode = new BitmapCache { EnableClearType = true, SnapsToDevicePixels = true };
             win.Content = root;
 
             var dock = new DockPanel();
             root.Child = dock;
 
-            // Kopf: Uhrzeit + Datum
+            // header: time + date
             var head = new StackPanel { Margin = new Thickness(4, 0, 0, 18) };
             clock = T("", 52, Text, Display); clock.FontWeight = FontWeights.SemiBold;
             date = T("", Tokens.TypeSmall, TextDim);
             head.Children.Add(clock); head.Children.Add(date);
             DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
 
-            // Fußzeile: Bedienhinweise
+            // footer: control hints
             var foot = Hints.Bar(L.T("Ⓐ Select   ◀ ▶ Change   Ⓑ Close"));
             foot.Margin = new Thickness(0, 14, 0, 0);
             DockPanel.SetDock(foot, Dock.Bottom); dock.Children.Add(foot);
@@ -113,7 +113,7 @@ namespace ConsoleHub
             scroll.Content = list;
             dock.Children.Add(scroll);
 
-            // Laufendes Spiel
+            // running game
             gameCard = new Border { Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(0, 0, 0, 16) };   // F8: no card box
             var gsp = new StackPanel();
             gsp.Children.Add(T(L.T("NOW PLAYING"), Tokens.TypeCaption, TextDim));
@@ -128,7 +128,7 @@ namespace ConsoleHub
             backRow = AddRow(list, "", L.T("Back to Playnite"), () => { host.BackToPlaynite(); Close(false); });
             AddRow(list, "\uE722", "Screenshot", () => { Close(true); host.Screenshot(); });
 
-            // Systemwerte
+            // system values
             var statGrid = new UniformGrid { Columns = 5, Margin = new Thickness(0, 6, 0, 14) };
             statGrid.Children.Add(Stat("CPU", out cpuV)); statGrid.Children.Add(Stat("GPU", out gpuV));
             statGrid.Children.Add(Stat("GPU °C", out tempV)); statGrid.Children.Add(Stat("RAM", out ramV)); statGrid.Children.Add(Stat("Pad", out padV));
@@ -137,9 +137,9 @@ namespace ConsoleHub
             list.Children.Add(Section(L.T("Sound & picture")));
             volumeRow = AddSlider(list, "", L.T("Volume"), d => { volume = Clamp(volume + d); AudioVolume.Set(volume); if (volume > 0 && AudioVolume.GetMute()) AudioVolume.SetMute(false); Refresh(); });
             muteRow = AddRow(list, "", L.T("Mute"), () => { AudioVolume.SetMute(!AudioVolume.GetMute()); Refresh(); });
-            brightnessRow = AddSlider(list, "", L.T("Brightness"), d => { brightness = Clamp(brightness + d); Native.SetBrightness(brightness); Refresh(); });
+            brightnessRow = AddSlider(list, "", L.T("Brightness"), d => { brightness = Clamp(brightness + d); ApplyBrightness(); Refresh(); });
 
-            list.Children.Add(Section("Konsolen-Hub"));
+            list.Children.Add(Section("Lumen"));
             randomRow = AddRow(list, "", "Random game", () => { Close(false); host.OpenHub("random"); });   // S5: selects only, never starts
             AddRow(list, "\uE735", L.T("Achievements"), () => { Close(false); host.OpenHub("ach"); });
             AddRow(list, "\uE9D2", L.T("Stats & year in review"), () => { Close(false); host.OpenHub("stats"); });
@@ -161,13 +161,13 @@ namespace ConsoleHub
             AddRow(list, "", L.T("Playnite desktop mode"), () => { Close(false); host.SwitchToDesktopMode(); });
 
             win.PreviewKeyDown += OnKey;
-            // 3.2: Alt+F4 darf das Menue nicht zerstoeren (sonst ist es bis zum Neustart tot und das Spiel bleibt angehalten)
+            // 3.2: Alt+F4 must not destroy the menu (otherwise it is dead until restart and the game stays paused)
             win.Closing += (s, e) =>
             {
                 if (HubOverlay.Exiting || Application.Current == null || Application.Current.Dispatcher.HasShutdownStarted) return;
                 e.Cancel = true; if (IsOpen) Close(true);
             };
-            // Fokusverlust schließt das Menü nur, wenn es schon eine Weile offen ist (beim Öffnen springt der Fokus kurz)
+            // focus loss closes the menu only if it has been open a while (focus jumps briefly on opening)
             win.Deactivated += (s, e) =>
             {
                 if (!IsOpen || closing || (DateTime.Now - openedAt).TotalMilliseconds < 1500) return;
@@ -246,13 +246,13 @@ namespace ConsoleHub
             {
                 var pct = (int)(e.GetPosition(r.BarHost).X / r.BarHost.ActualWidth * 100);
                 if (r == volumeRow) { volume = Clamp(pct); AudioVolume.Set(volume); }
-                else { brightness = Clamp(pct); Native.SetBrightness(brightness); }
+                else { brightness = Clamp(pct); ApplyBrightness(); }
                 Refresh();
             };
             return r;
         }
 
-        // ======================= Anzeigen/Schließen =======================
+        // ======================= Show/close =======================
         public void Toggle()
         {
             if (IsOpen) Close(true); else Open();
@@ -264,8 +264,13 @@ namespace ConsoleHub
             closeGen++; closing = false;
             if (!win.IsVisible) prevForeground = Native.GetForegroundWindow();
             volume = AudioVolume.Get();
-            brightness = Native.GetBrightness();
+            // N11: DDC/CI brightness read takes 50-500 ms (can hang on TVs) - read in the background, the row appears when known
             brightnessRow.Root.Visibility = brightness >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                var b = Native.GetBrightness();
+                win?.Dispatcher.BeginInvoke(new Action(() => { brightness = b; brightnessRow.Root.Visibility = b >= 0 ? Visibility.Visible : Visibility.Collapsed; Refresh(); }));
+            });
             var game = host.RunningGameName;
             gameCard.Visibility = closeGameRow.Root.Visibility = resumeRow.Root.Visibility = saveRow.Root.Visibility = game != null ? Visibility.Visible : Visibility.Collapsed;
             randomRow.Root.Visibility = game == null && !host.AppSessionActive && !Worlds.InMenu ? Visibility.Visible : Visibility.Collapsed;
@@ -280,7 +285,7 @@ namespace ConsoleHub
             rootB.LayoutTransform = k == 1.0 ? Transform.Identity : new ScaleTransform(k, k);
             win.Width = SheetWidth * k;
             win.Height = SystemParameters.PrimaryScreenHeight; win.Left = SystemParameters.PrimaryScreenWidth - win.Width; win.Top = 0;
-            // 4.0 (X2): nur über Spielen/Apps "immer im Vordergrund" - sonst bleiben Task-Manager & Dialoge erreichbar
+            // 4.0 (X2): "always on top" only above games/apps - otherwise task manager & dialogs stay reachable
             win.Topmost = HubOverlay.GameRunning() || host.AppSessionActive;
             openedAt = DateTime.Now;
             win.Show();
@@ -294,6 +299,19 @@ namespace ConsoleHub
             ((TranslateTransform)root.RenderTransform).BeginAnimation(TranslateTransform.XProperty,
                 new DoubleAnimation(60, 0, Tokens.MotionStd) { EasingFunction = Tokens.EaseOut });
             clockTimer.Start();
+        }
+
+        // N11: brightness writes go to a background thread; only the newest value is sent (holding ◀ ▶ queued many slow DDC/CI calls)
+        private int brightnessWanted = -1, brightnessBusy;
+        private void ApplyBrightness()
+        {
+            brightnessWanted = brightness;
+            if (System.Threading.Interlocked.Exchange(ref brightnessBusy, 1) == 1) return;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try { int sent = -2; while (sent != brightnessWanted) { sent = brightnessWanted; Native.SetBrightness(sent); } }
+                finally { System.Threading.Interlocked.Exchange(ref brightnessBusy, 0); }
+            });
         }
 
         public void Close(bool restoreFocus)
@@ -316,7 +334,7 @@ namespace ConsoleHub
             Closed?.Invoke();
         }
 
-        // ======================= Eingabe =======================
+        // ======================= Input =======================
         private DateTime lastPad = DateTime.MinValue;
         public void PadInput(PadButton b) { lastPad = DateTime.Now; Pad(b); }
 
@@ -338,7 +356,7 @@ namespace ConsoleHub
 
         private void OnKey(object s, KeyEventArgs e)
         {
-            if ((DateTime.Now - lastPad).TotalSeconds < 1.5 || Gamepad.AnyDownNow()) { e.Handled = true; return; } // Echo der Controller-Eingabe (4.0: also when the pad poll hasn't seen the press yet)
+            if ((DateTime.Now - lastPad).TotalSeconds < 1.5 || Gamepad.AnyDownNow()) { e.Handled = true; return; } // echo of the controller input (4.0: also when the pad poll hasn't seen the press yet)
             if (e.IsRepeat && e.Key != Key.Up && e.Key != Key.Down && e.Key != Key.Left && e.Key != Key.Right) { e.Handled = true; return; }   // R7: held Enter/Esc must not repeat
             switch (e.Key)
             {
@@ -412,7 +430,7 @@ namespace ConsoleHub
         {
             if (win == null) return;
             var now = DateTime.Now;
-            clock.Text = now.ToString("HH:mm", De);
+            clock.Text = Tokens.Clock(now);
             date.Text = now.ToString("dddd, d. MMMM", De);
             cpuV.Text = stats.Cpu.HasValue ? $"{stats.Cpu:0}%" : "–";
             gpuV.Text = stats.Gpu.HasValue ? $"{stats.Gpu:0}%" : "–";

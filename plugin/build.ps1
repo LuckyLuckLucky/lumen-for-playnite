@@ -24,7 +24,8 @@ $cscArgs += $refs | ForEach-Object { "/reference:$_" }
 $cscArgs += Get-ChildItem "$here\src" -Recurse -Filter *.cs | ForEach-Object FullName
 & $Csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
-Copy-Item "$here\extension.yaml", "$here\emulation.json", "$here\localgames.json", "$here\formats.json", "$here\recomps.json", "$here\strings.de.json", "$here\models.json" $out -Force
+Copy-Item "$here\extension.yaml", "$here\emulation.json", "$here\localgames.json", "$here\formats.json", "$here\recomps.json", "$here\models.json" $out -Force
+Copy-Item "$here\strings.*.json" $out -Force   # N8: every language table
 if (Test-Path "$here\icon.png") { Copy-Item "$here\icon.png" $out -Force }
 if (Test-Path "$here\assets") { Copy-Item "$here\assets" $out -Recurse -Force }
 # P3: Mona Sans (OFL) ships inside the plugin - the theme package (.pthm) never contains a Fonts folder

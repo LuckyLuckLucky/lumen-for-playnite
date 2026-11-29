@@ -60,13 +60,19 @@ namespace ConsoleHub
 
         // ---------------- Motion (Constants.xaml: Motion.Fast/Std/Slow) ----------------
         /// <summary>Press feedback (button down/up).</summary>
-        public static readonly TimeSpan MotionPress = TimeSpan.FromMilliseconds(70);
-        public static readonly TimeSpan MotionFast = TimeSpan.FromMilliseconds(150);
-        public static readonly TimeSpan MotionStd = TimeSpan.FromMilliseconds(250);
-        public static readonly TimeSpan MotionMedium = TimeSpan.FromMilliseconds(350);
-        public static readonly TimeSpan MotionSlow = TimeSpan.FromMilliseconds(450);
+        public static TimeSpan MotionPress => Ms(70);
+        public static TimeSpan MotionFast => Ms(150);
+        public static TimeSpan MotionStd => Ms(250);
+        public static TimeSpan MotionMedium => Ms(350);
+        public static TimeSpan MotionSlow => Ms(450);
         /// <summary>Camera/stage moves only.</summary>
-        public static readonly TimeSpan MotionLong = TimeSpan.FromMilliseconds(800);
+        public static TimeSpan MotionLong => Ms(800);
+        /// <summary>N3: Settings → Interface → Reduced motion scales every token duration (and code that asks MotionScale) to 35 %.</summary>
+        public static double MotionScale => HubSettings.Current.ReducedMotion ? 0.35 : 1.0;
+        public static TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms * MotionScale);
+
+        /// <summary>N3: clock text for the top bars and the quick menu (Settings → Interface → Clock).</summary>
+        public static string Clock(DateTime t) => HubSettings.Current.Clock12h ? t.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : t.ToString("HH:mm");
         /// <summary>Standard easing: decelerate (things arrive softly).</summary>
         public static IEasingFunction EaseOut => new CubicEase { EasingMode = EasingMode.EaseOut };
         public static IEasingFunction EaseInOut => new CubicEase { EasingMode = EasingMode.EaseInOut };

@@ -14,9 +14,9 @@ using System.Windows.Threading;
 namespace ConsoleHub
 {
     /// <summary>
-    /// B7 – "Mit Effekten starten" (nur aus den Details; ein normaler Start bleibt ohne Effekt):
-    /// Rahmen (Konsolen-Rahmen um das Bild) und/oder Röhren-Look (Zeilen + Wölbungs-Schatten), als durchklickbare Ebene über
-    /// dem Emulator – funktioniert mit allen Emulatoren im randlosen Vollbild. Die Wahl wird pro Spiel gemerkt.
+    /// B7 – "Start with effects" (only from the details; a normal start stays without effect):
+    /// Frame (console frame around the picture) and/or CRT look (lines + curvature shadow), as a click-through layer over
+    /// the emulator – works with all emulators in borderless fullscreen. The choice is remembered per game.
     /// </summary>
     internal static class Effects
     {
@@ -89,11 +89,11 @@ namespace ConsoleHub
             if (m.HasFlag(Mode.Crt))
             {
                 var crt = new Grid { Width = gw, Height = gh, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(gx, gy, 0, 0) };
-                // Zeilen
+                // lines
                 var lines = new DrawingBrush { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 4, Math.Max(3, Math.Round(sh / 300))), ViewportUnits = BrushMappingMode.Absolute,
                     Drawing = new GeometryDrawing(new SolidColorBrush(Tokens.Black(0x55)), null, new RectangleGeometry(new Rect(0, 0, 4, 1))) };
                 crt.Children.Add(new Rectangle { Fill = lines });
-                // Wölbung: dunkle Ecken
+                // curvature: dark corners
                 crt.Children.Add(new Rectangle { Fill = new RadialGradientBrush(new GradientStopCollection { new GradientStop(Tokens.Black(0), 0.62), new GradientStop(Tokens.Black(0x70), 0.95), new GradientStop(Tokens.Black(0xC0), 1.08) }) { RadiusX = 0.72, RadiusY = 0.72 } });
                 crt.Children.Add(new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(gh * 0.035) });
                 canvas.Children.Add(crt);
@@ -107,17 +107,17 @@ namespace ConsoleHub
             overlay.Show();
         }
 
-        /// <summary>Rahmen: dunkle Seitenflächen mit Lichtkante, Farbband und Konsolenname (eigene Gestaltung je Konsole).</summary>
+        /// <summary>Frame: dark side surfaces with light edge, colour band and console name (own design per console).</summary>
         private static UIElement Bezel(double sw, double sh, double gx, double gy, double gw, double gh, string console, Color band)
         {
-            if (band.R + band.G + band.B < 60) band = Color.FromRgb(0x6E, 0x8B, 0xFF); // zu dunkle Leisten -> Hub-Akzent
+            if (band.R + band.G + band.B < 60) band = Color.FromRgb(0x6E, 0x8B, 0xFF); // bars too dark -> hub accent
             var g = new Grid();
             var bg = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromRgb(0x14, 0x15, 0x1B), 0), new GradientStop(Color.FromRgb(0x08, 0x09, 0x0C), 0.5), new GradientStop(Color.FromRgb(0x14, 0x15, 0x1B), 1) }, 0);
             var geo = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, sw, sh)), new RectangleGeometry(new Rect(gx - 2, gy, gw + 4, gh), 18, 18));
             g.Children.Add(new Path { Data = geo, Fill = bg });
-            // Lichtkante um das Bild
+            // light edge around the picture
             g.Children.Add(new Rectangle { Width = gw + 24, Height = gh + 24, RadiusX = 26, RadiusY = 26, Stroke = new LinearGradientBrush(Tokens.White(0x50), Tokens.White(0x10), 90), StrokeThickness = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            // Farbbänder links/rechts
+            // colour bands left/right
             foreach (var left in new[] { true, false })
             {
                 var x = left ? gx * 0.5 - 6 : sw - gx * 0.5 - 6;

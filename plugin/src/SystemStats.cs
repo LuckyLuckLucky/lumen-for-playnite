@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>Systemwerte für das Quick-Menü (CPU, RAM, GPU-Last und -Temperatur). Misst nur, solange das Menü offen ist.</summary>
+    /// <summary>System values for the quick menu (CPU, RAM, GPU load and temperature). Measures only while the menu is open.</summary>
     internal class SystemStats : IDisposable
     {
         public double? Cpu, Ram, Gpu, GpuTemp;
@@ -48,7 +48,7 @@ namespace ConsoleHub
                 {
                     if (gpuLuid == null)
                     {
-                        // Grafikkarte mit dem meisten dedizierten Speicher = diskrete GPU (Arc B580)
+                        // graphics card with the most dedicated memory = discrete GPU (Arc B580)
                         var cat = new PerformanceCounterCategory("GPU Adapter Memory");
                         double best = -1;
                         foreach (var inst in cat.GetInstanceNames())
@@ -64,7 +64,7 @@ namespace ConsoleHub
                     {
                         var eng = new PerformanceCounterCategory("GPU Engine");
                         var names = eng.GetInstanceNames().Where(n => n.Contains(gpuLuid) && n.EndsWith("engtype_3D")).ToArray();
-                        // Zähler bleiben erhalten (Auslastung braucht zwei Messpunkte)
+                        // counters are kept (utilisation needs two sample points)
                         Gpu = Math.Min(100, GpuUtil(names));
                         GpuTemp = Native.GpuTemperature(gpuLuid);
                     }

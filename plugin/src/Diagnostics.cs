@@ -20,25 +20,25 @@ using System.Windows.Threading;
 namespace ConsoleHub
 {
     /// <summary>
-    /// 3.2 – Diagnose-Kanal für scripts\dev (nur mit Einstellung "Debug" = true in hub-einstellungen.json).
-    /// Befehle kommen als Datei probe-cmd.txt ("id|befehl|argument") im Plugin-Datenordner, Antworten stehen in probe-out-&lt;id&gt;.json.
-    ///   state          Fokus-Probe: Vordergrundfenster, Tastaturfokus (Typ/Name/Pfad), Overlay/Ebene, Dim-/Overlay-Schichten, Auffälligkeiten
-    ///   mark|text      Markierung für die Bildzeit-Probe (z. B. der aktuelle Testschritt)
-    ///   frames-start   Bildzeit-Probe starten (CompositionTarget.Rendering + UI-Thread-Latenz)
-    ///   frames-stop    Auswertung: Ø-FPS, 1-%-Tiefstwert, schlechteste Bilder mit Markierung, je Schritt
-    ///   ping           Lebenszeichen
+    /// 3.2 – Diagnostics channel for scripts\dev (only with the setting "Debug" = true in hub-einstellungen.json).
+    /// Commands arrive as a file probe-cmd.txt ("id|command|argument") in the plugin data folder, answers are in probe-out-&lt;id&gt;.js
+    ///   state          focus probe: foreground window, keyboard focus (type/name/path), overlay/level, dim/overlay layers, anomalies
+    ///   mark|text      marker for the frame-time probe (e.g. the current test step)
+    ///   frames-start   start the frame-time probe (CompositionTarget.Rendering + UI thread latency)
+    ///   frames-stop    evaluation: average FPS, 1 % low, worst frames with marker, per step
+    ///   ping           sign of life
     /// </summary>
     internal static class Diagnostics
     {
         internal static IPlayniteAPI Api;
-        /// <summary>Zustand aus dem Plugin (Pad, Schnellmenü, Spiel ...).</summary>
+        /// <summary>State from the plugin (pad, quick menu, game ...).</summary>
         internal static Func<Dictionary<string, object>> Extra = () => null;
         internal static Action<string> Hub = _ => { };   // S5: host commands (OpenHub) for tests
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 30 };
         private static string dir, cmdFile;
         private static volatile bool run;
         public static bool Enabled { get; private set; }
-        /// <summary>Im Testmodus (Debug) wird jeder Spielstart abgebrochen (OnGameStarting) und hier gezählt.</summary>
+        /// <summary>In test mode (Debug) every game start is aborted (OnGameStarting) and counted here.</summary>
         public static int BlockedStarts;
 
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
@@ -50,7 +50,7 @@ namespace ConsoleHub
         {
             var cfg = HubSettings.Current;
             if (Enabled || !cfg.Debug) return;
-            // Sicherung: Debug (= Spielstarts blockiert!) gilt nur befristet; ein vergessenes Debug darf die Konsole nicht lahmlegen
+            // safeguard: Debug (= game starts blocked!) only applies for a limited time; a forgotten Debug must not cripple the console
             if (!DateTime.TryParse(cfg.DebugUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var until) || until < DateTime.Now)
             {
                 cfg.Debug = false; cfg.DebugUntil = ""; HubSettings.Save();
@@ -86,7 +86,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Gleicher Weg per URI: playnite://consolehub/probe/&lt;befehl&gt;/&lt;argument&gt; (Ergebnis in probe-out-uri.json).</summary>
+        /// <summary>Same thing via URI: playnite://consolehub/probe/&lt;command&gt;/&lt;argument&gt; (result in probe-out-uri.json).</summary>
         public static void FromUri(string cmd, string arg)
         {
             if (!Enabled) { HubPanels.Rep?.Line("Probe: debug is off (hub-einstellungen.json -> Debug)"); return; }
@@ -125,8 +125,8 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Test-Hilfen zum Zurücksetzen zwischen Szenarien (ohne neuen Prozess wie bei playnite://, der selbst den Fokus stiehlt):
-        /// main | consoles | world/&lt;key&gt;[/&lt;konsole&gt;] | close | foreground | list/&lt;modus&gt;
+        /// Test helpers for resetting between scenarios (without a new process like playnite://, which itself steals focus):
+        /// main | consoles | world/&lt;key&gt;[/&lt;console&gt;] | close | foreground | list/&lt;mode&gt;
         /// </summary>
         private static string Do(string what)
         {
@@ -142,12 +142,12 @@ namespace ConsoleHub
                 case "exit": HubOverlay.ExitPlaynite(); return "exit";
                 case "closedialogs":
                     {
-                        // Playnite-Fenster (Spielmenü, Suche ...), die unter/neben dem Hub offen sind, schließen – nur Test-Aufräumen
+                        // close Playnite windows (game menu, search ...) that are open below/next to the hub - test clean-up only
                         var pw = HubOverlay.PlayniteWindow(); var closed = new List<string>();
                         foreach (var w in Application.Current.Windows.Cast<Window>().ToArray())
                         {
                             if (!w.IsVisible || w == pw || (w.Title ?? "").StartsWith("Konsolen-Hub")) continue;
-                            if (w.GetType().Name == "ProgressWindow") continue;   // 4.0: Playnites Fortschritt (Import/Metadaten) nie abbrechen
+                            if (w.GetType().Name == "ProgressWindow") continue;   // 4.0: never cancel Playnite's progress (import/metadata)
                             closed.Add(w.GetType().Name);
                             try { w.Close(); } catch { }
                         }
@@ -189,7 +189,7 @@ namespace ConsoleHub
                 case "saver": Screensaver.Show(); return "saver";   // S5: screensaver smoke (S20)
                 case "random": Hub("random"); return "random";
                 case "asktest": HubOverlay.Ask(L.T("Test question"), L.T("Sample dialog for visual checks; both buttons only close it."), L.T("OK"), null, L.T("Cancel"), null, L.T("Library")); return "asktest";   // S5e: dialog capture (debug probe only)
-                case "lang": HubSettings.Current.Language = p.Length > 1 && p[1] == "de" ? "de" : "en"; HubSettings.Save(); L.Reset(); return "lang " + HubSettings.Current.Language;   // S5c test (S23)   // S5: quick-menu "Zufälliges Spiel" action (selects only)
+                case "lang": HubSettings.Current.Language = p.Length > 1 && L.Languages.Any(x => x[0] == p[1]) ? p[1] : "en"; HubSettings.Save(); L.Reset(); return "lang " + HubSettings.Current.Language;   // S5c test (S23)   // S5: quick-menu "Zufälliges Spiel" action (selects only)
                 default: return "unknown: " + what;
             }
         }
@@ -222,7 +222,7 @@ namespace ConsoleHub
             return null;
         }
 
-        /// <summary>Alle sichtbaren, fokussierbaren Elemente (Erreichbarkeits-Test): scope "" = Playnite-Hauptfenster, "details" = nur die Detailansicht.</summary>
+        /// <summary>All visible, focusable elements (reachability test): scope "" = Playnite main window, "details" = only the details view.</summary>
         private static List<object> Focusables(string scope)
         {
             var res = new List<object>(); var w = HubOverlay.PlayniteWindow(); if (w == null) return res;
@@ -257,14 +257,14 @@ namespace ConsoleHub
             for (int i = 0; i < c; i++) Walk(VisualTreeHelper.GetChild(n, i), w, res, ref budget);
         }
 
-        // =========================== Fokus-/Zustands-Probe ===========================
+        // =========================== Focus/state probe ===========================
         private static Dictionary<string, object> Snapshot()
         {
             var d = new Dictionary<string, object>();
             var issues = new List<string>();
             var ownPid = Process.GetCurrentProcess().Id;
 
-            // Vordergrundfenster (Win32)
+            // foreground window (Win32)
             var fgH = GetForegroundWindow(); GetWindowThreadProcessId(fgH, out var fgPid);
             var title = new StringBuilder(256); var cls = new StringBuilder(256);
             GetWindowText(fgH, title, 256); GetClassName(fgH, cls, 256);
@@ -277,7 +277,7 @@ namespace ConsoleHub
             d["hub"] = hub;
             var hubHandle = hub.ContainsKey("handle") ? Convert.ToInt64(hub["handle"]) : 0;
 
-            // WPF-Fenster
+            // WPF windows
             var wins = new List<object>(); var otherPlaynite = new List<string>();
             foreach (var w in Application.Current.Windows.Cast<Window>().ToArray())
             {
@@ -293,13 +293,13 @@ namespace ConsoleHub
             }
             d["windows"] = wins;
 
-            // Tastaturfokus
+            // keyboard focus
             var kf = Keyboard.FocusedElement as DependencyObject;
             var kfd = Describe(kf);
             d["keyboardFocus"] = kfd;
             var zone = kfd == null ? null : (string)kfd["zoneKind"];
 
-            // Playnite-ViewModel: alle Schalter, die gerade wahr sind
+            // Playnite view model: all switches that are currently true
             var flags = new List<string>(); object vm = main?.DataContext;
             if (vm != null)
                 foreach (var p in vm.GetType().GetProperties())
@@ -307,7 +307,7 @@ namespace ConsoleHub
                         try { if ((bool)p.GetValue(vm)) flags.Add(p.Name); } catch { }
             d["playniteFlags"] = flags;
 
-            // Ebene
+            // level
             string level;
             bool hubOpen = hub.ContainsKey("isOpen") && (bool)hub["isOpen"];
             string stageHeading = Stage3D.Active?.Describe()["heading"] as string;
@@ -326,7 +326,7 @@ namespace ConsoleHub
             d["lumen"] = extra;
             d["selectedGame"] = Api?.MainView?.SelectedGames?.FirstOrDefault()?.Name;
 
-            // Dim-/Overlay-Schichten: großflächige, sichtbare Flächen mit Farbe (Hub-Fenster + Playnite-Hauptfenster)
+            // dim/overlay layers: large, visible, coloured surfaces (hub windows + Playnite main window)
             var scrims = new List<object>();
             try
             {
@@ -340,11 +340,11 @@ namespace ConsoleHub
             catch (Exception e) { scrims.Add("Scan error: " + e.Message); }
             d["scrims"] = scrims.Take(25).ToList();
 
-            // Auffälligkeiten (für die Szenarien des Smoke-Tests)
+            // anomalies (for the smoke test scenarios)
             if (!fgOwn) issues.Add("foreground-not-playnite");
-            // 3.2: Playnite setzt ChildOpened, wenn ein Fenster ein WPF-Besitzer-Fenster hat -> BorderDim dunkelt den ganzen Bildschirm ab (Fehler "alles zu dunkel")
+            // 3.2: Playnite sets ChildOpened when a window has a WPF owner window -> BorderDim darkens the whole screen (bug "everything too dark")
             if (level == "shelf" && flags.Contains("ChildOpened")) issues.Add("dim-layer-stuck:ChildOpened");
-            if (fgOwn && kf == null && !hubOpen) issues.Add("no-keyboard-focus");   // Hub-Overlays werden per Controller-Umleitung bedient, nicht ueber Tastaturfokus
+            if (fgOwn && kf == null && !hubOpen) issues.Add("no-keyboard-focus");   // hub overlays are operated via controller redirection, not via keyboard focus
             if (hub.ContainsKey("visible") && (bool)hub["visible"] && !hubOpen && !(bool)hub["fading"]) issues.Add("hub-window-visible-but-closed");
             if (hub.ContainsKey("visible") && (bool)hub["visible"] && !(bool)hub["hasContent"]) issues.Add("hub-window-visible-without-content");
             if (hub.ContainsKey("dimOpacity") && !hubOpen && !(bool)hub["fading"] && Convert.ToDouble(hub["dimOpacity"]) > 0.05 && (bool)hub["visible"]) issues.Add("dim-layer-stuck");
@@ -446,7 +446,7 @@ namespace ConsoleHub
             }
         }
 
-        // =========================== Bildzeit-Probe ===========================
+        // =========================== Frame-time probe ===========================
         private struct FrameRec { public double T, Dt; public string Mark; }
         private static string mark = "";
         private static bool framing;
@@ -461,7 +461,7 @@ namespace ConsoleHub
             if (framing) FramesStop();
             frames.Clear(); lat.Clear(); lastRender = TimeSpan.Zero; sw = Stopwatch.StartNew(); lastT = 0; framing = true;
             CompositionTarget.Rendering += OnRender;
-            // UI-Thread-Latenz: alle 20 ms eine Nachricht mit Eingabe-Priorität einstellen und messen, wann sie ankommt
+            // UI thread latency: post a message with input priority every 20 ms and measure when it arrives
             var disp = Application.Current.Dispatcher;
             latThread = new Thread(() =>
             {

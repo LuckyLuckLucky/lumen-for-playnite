@@ -14,11 +14,11 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Erfolge und Spieldauer aus offiziellen Schnittstellen mit eigenen Schlüsseln (Konten.json):
-    ///  - Steam-Erfolge (Steam Web API): für Spiele, die dein Steam-Konto besitzt – exakt, mit Datum.
-    ///  - RetroAchievements: Emulator-Spiele, die du mit RA-Anmeldung im Emulator gespielt hast.
-    ///  - Spieldauer: IGDB "Time to Beat" (Ersatz für HowLongToBeat).
-    /// Ergebnisse liegen als JSON im Plugin-Datenordner (achievements\, ttb\) und werden von der Detailansicht gelesen.
+    /// Achievements and play time from official interfaces with own keys (Konten.json):
+    ///  - Steam achievements (Steam Web API): for games your Steam account owns - exact, with date.
+    ///  - RetroAchievements: emulator games you played with RA login in the emulator.
+    ///  - Play time: IGDB "Time to Beat" (replacement for HowLongToBeat).
+    /// Results are stored as JSON in the plugin data folder (achievements\, ttb\) and read by the details view.
     /// </summary>
     internal class MoreData
     {
@@ -78,7 +78,7 @@ namespace ConsoleHub
             Thread.Sleep(400);
             Dictionary<string, object> player;
             try { player = J(Get($"https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?appid={appid}&key={acc.SteamApiKey}&steamid={acc.SteamId64}&l=german"))?["playerstats"] as Dictionary<string, object>; }
-            catch (WebException) { return false; } // Spiel nicht im Konto / keine Erfolge
+            catch (WebException) { return false; } // game not in the account / no achievements
             if (player == null || !(player.TryGetValue("success", out var ok) && ok is bool b && b)) return false;
             var mine = (player.TryGetValue("achievements", out var x) ? x as IEnumerable : null)?.OfType<Dictionary<string, object>>().ToList();
             if (mine == null || mine.Count == 0) return false;
@@ -170,7 +170,7 @@ namespace ConsoleHub
 
         private string Igdb(string token, string endpoint, string body)
         {
-            Thread.Sleep(300); // max. 4 Anfragen/s
+            Thread.Sleep(300); // max. 4 requests/s
             using (var wc = new TimedWebClient { Encoding = Encoding.UTF8 })
             {
                 wc.Headers["Client-ID"] = acc.IgdbClientId; wc.Headers["Authorization"] = "Bearer " + token;

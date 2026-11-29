@@ -95,7 +95,7 @@ even in a game: volume, performance, screenshot, close game, back to Lumen.
 | 🏆 **Achievements & stats** | achievements, play time, "Continue" for your last game, year in review |
 | 🎵 **Atmosphere** | shelf music per console, generated UI sounds, screensaver, Discord status |
 | 🎮 **Input** | Xbox and PlayStation pads, mouse (right-click = back) and keyboard |
-| 🌍 **Languages** | English and German |
+| 🌍 **Languages** | 12 in the repository (1.1.0): English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 – release 1.0.0: English and German |
 
 <p align="center">
   <img src="docs/images/setup.jpg" alt="First-boot setup" width="80%"><br>

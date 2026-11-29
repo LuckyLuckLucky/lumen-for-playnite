@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>Win32-/COM-Schnittstellen (XInput, Eingabe-Simulation, Audio, Helligkeit, GPU-Daten, Energie).</summary>
+    /// <summary>Win32/COM interfaces (XInput, input simulation, audio, brightness, GPU data, power).</summary>
     internal static class Native
     {
         // ---------------- XInput ----------------
@@ -34,7 +34,7 @@ namespace ConsoleHub
         public const ushort DPAD_UP = 0x0001, DPAD_DOWN = 0x0002, DPAD_LEFT = 0x0004, DPAD_RIGHT = 0x0008, START = 0x0010, BACK = 0x0020,
             LTHUMB = 0x0040, RTHUMB = 0x0080, LB = 0x0100, RB = 0x0200, GUIDE = 0x0400, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
 
-        // ---------------- Eingabe-Simulation ----------------
+        // ---------------- Input simulation ----------------
         [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Explicit)] struct INPUTUNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
@@ -57,12 +57,12 @@ namespace ConsoleHub
         {
             var i = new INPUT { type = 1 };
             uint flags = up ? 0x0002u : 0u;
-            if (vk >= 0x21 && vk <= 0x2E) flags |= 0x0001; // erweiterte Tasten (Pfeile usw.)
+            if (vk >= 0x21 && vk <= 0x2E) flags |= 0x0001; // extended keys (arrows etc.)
             i.u.ki = new KEYBDINPUT { wVk = vk, dwFlags = flags };
             return i;
         }
 
-        /// <summary>Tastenkombination drücken, z. B. Keys(VK_CONTROL, VK_SHIFT, 'M').</summary>
+        /// <summary>Press a key combination, e.g. Keys(VK_CONTROL, VK_SHIFT, 'M').</summary>
         public static void Keys(params ushort[] vks)
         {
             var list = new List<INPUT>();
@@ -71,7 +71,7 @@ namespace ConsoleHub
             SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf(typeof(INPUT)));
         }
 
-        // ---------------- Fenster ----------------
+        // ---------------- Windows ----------------
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -87,14 +87,14 @@ namespace ConsoleHub
             return (int)pid;
         }
 
-        /// <summary>Fenster zuverlässig in den Vordergrund holen (auch wenn ein anderes Programm aktiv ist).</summary>
+        /// <summary>Reliably bring a window to the foreground (even if another program is active).</summary>
         public static void ForceForeground(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return;
             var fg = GetForegroundWindow();
             var fgThread = GetWindowThreadProcessId(fg, out _);
             var me = GetCurrentThreadId();
-            // ALT-Trick gegen Fokus-Sperre - 4.0 S3R/R1: only when another process is in front. A lone Alt tap puts the target
+            // ALT trick against the focus lock - 4.0 S3R/R1: only when another process is in front. A lone Alt tap puts the target
             // window into keyboard menu mode, which swallowed the next arrow/Enter/Esc keys after every Lumen screen change.
             GetWindowThreadProcessId(fg, out var fgPid);
             if (fgPid != (uint)System.Diagnostics.Process.GetCurrentProcess().Id)
@@ -105,17 +105,17 @@ namespace ConsoleHub
             AttachThreadInput(me, fgThread, false);
         }
 
-        // ---------------- Energie ----------------
+        // ---------------- Power ----------------
         [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
         public const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001, ES_DISPLAY_REQUIRED = 0x00000002;
         [DllImport("powrprof.dll")] public static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
 
-        // ---------------- Speicher ----------------
+        // ---------------- Memory ----------------
         [StructLayout(LayoutKind.Sequential)]
         public class MEMORYSTATUSEX { public uint dwLength = 64; public uint dwMemoryLoad; public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; }
         [DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX m);
 
-        // ---------------- GPU-Temperatur (wie im Task-Manager) ----------------
+        // ---------------- GPU temperature (like in Task Manager) ----------------
         [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
         [StructLayout(LayoutKind.Sequential)] struct D3DKMT_OPENADAPTERFROMLUID { public LUID AdapterLuid; public uint hAdapter; }
         [StructLayout(LayoutKind.Sequential)] struct D3DKMT_CLOSEADAPTER { public uint hAdapter; }
@@ -130,7 +130,7 @@ namespace ConsoleHub
         [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref D3DKMT_CLOSEADAPTER a);
         [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref D3DKMT_QUERYADAPTERINFO q);
 
-        /// <summary>GPU-Temperatur in °C oder null. luid z. B. "luid_0x00000000_0x00009b84".</summary>
+        /// <summary>GPU temperature in °C or null. luid e.g. "luid_0x00000000_0x00009b84".</summary>
         public static double? GpuTemperature(string luid)
         {
             try
@@ -156,7 +156,7 @@ namespace ConsoleHub
             catch { return null; }
         }
 
-        // ---------------- Monitor-Helligkeit (DDC/CI) ----------------
+        // ---------------- Monitor brightness (DDC/CI) ----------------
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct PHYSICAL_MONITOR { public IntPtr hPhysicalMonitor; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string desc; }
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
@@ -179,7 +179,7 @@ namespace ConsoleHub
             catch { return fallback; }
         }
 
-        /// <summary>Helligkeit 0..100 oder -1 (Monitor unterstützt kein DDC/CI).</summary>
+        /// <summary>Brightness 0..100 or -1 (monitor does not support DDC/CI).</summary>
         public static int GetBrightness() => WithMonitor(h => GetMonitorBrightness(h, out var min, out var cur, out var max) && max > min ? (int)((cur - min) * 100 / (max - min)) : -1, -1);
         public static bool SetBrightness(int percent) => WithMonitor(h =>
         {
@@ -187,7 +187,7 @@ namespace ConsoleHub
             return SetMonitorBrightness(h, (uint)(min + (max - min) * Math.Max(0, Math.Min(100, percent)) / 100));
         }, false);
 
-        // ---------------- Bildschirmtastatur (Touch-Tastatur) ----------------
+        // ---------------- On-screen keyboard (touch keyboard) ----------------
         [ComImport, Guid("37c994e7-432b-4834-a2f7-dce1f13b834b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface ITipInvocation { void Toggle(IntPtr hwnd); }
 
@@ -213,7 +213,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Systemlautstärke über Core Audio (Standard-Wiedergabegerät).</summary>
+    /// <summary>System volume via Core Audio (default playback device).</summary>
     internal static class AudioVolume
     {
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }

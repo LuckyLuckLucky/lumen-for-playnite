@@ -11,14 +11,14 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// E4 – Mod-Profile: den aktuellen Mod-Stand eines Spiels als Profil speichern ("Vanilla", "Voll gemoddet" …) und per Ⓐ wechseln.
-    /// Minecraft: Modpacks aus CurseForge und der Modrinth-App werden erkannt; Mods je Modpack an/aus (.jar ↔ .jar.disabled),
-    /// Ladereihenfolge-/Konflikt-Hinweise (doppelte Mods, falscher Loader).
+    /// E4 – Mod profiles: save a game's current mod state as a profile ("Vanilla", "Fully modded" …) and switch with Ⓐ.
+    /// Minecraft: modpacks from CurseForge and the Modrinth app are detected; mods per modpack on/off (.jar ↔ .jar.disabled),
+    /// load order / conflict hints (duplicate mods, wrong loader).
     /// </summary>
     internal static class ModProfiles
     {
         internal static IPlayniteAPI Api;
-        private static Dictionary<string, Dictionary<string, List<string>>> data;   // Spiel -> Profil -> aktive Mods (Kind|Name)
+        private static Dictionary<string, Dictionary<string, List<string>>> data;   // game -> profile -> active mods (Kind|Name)
         private static Dictionary<string, Dictionary<string, List<string>>> Data => data ?? (data = Store.Load<Dictionary<string, Dictionary<string, List<string>>>>("mod-profile.json"));
 
         public static bool IsMinecraft(Game g) => (g.Name ?? "").IndexOf("Minecraft", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -138,7 +138,7 @@ namespace ConsoleHub
             if (File.Exists(p.Launcher)) items.Add(new OverlayItem { Icon = "", Text = L.T($"Open {p.Source} (start modpack)"), Invoke = () => { HubOverlay.Close(); try { Process.Start(p.Launcher); } catch { } } });
             items.Add(new OverlayItem { Icon = "", Text = L.T("Open folder"), Invoke = () => { HubOverlay.Close(); Process.Start("explorer.exe", "\"" + p.Dir + "\""); } });
             var jars = Jars(p.Dir);
-            // Hinweise: doppelte Mods (gleicher Name, verschiedene Versionen)
+            // hints: duplicate mods (same name, different versions)
             var dupes = jars.Where(j => j.Item2).GroupBy(j => Regex.Replace(Pretty(j.Item1).ToLowerInvariant(), @"[-_+ ]?(mc)?\d[\d.\-+a-z]*$", "")).Where(x => x.Count() > 1).ToList();
             if (dupes.Count > 0)
             {

@@ -12,10 +12,10 @@ using System.Windows.Media.Imaging;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Theme-Element "ConsoleHub_Backdrop": Hintergrundbild des ausgewählten Spiels.
-    /// Ersetzt Playnites Hintergrund (der bei jedem Schritt ein Vollbild weichzeichnet und überblendet):
-    /// - wechselt erst, wenn die Auswahl zur Ruhe kommt (schnelles Blättern kostet nichts)
-    /// - Bild wird klein dekodiert und weich hochskaliert -> natürliche Unschärfe ohne Weichzeichner-Effekt
+    /// Theme element "ConsoleHub_Backdrop": background image of the selected game.
+    /// Replaces Playnite's background (which blurs and cross-fades a full screen at every step):
+    /// - changes only when the selection settles (fast scrolling costs nothing)
+    /// - image is decoded small and scaled up softly -> natural blur without a blur effect
     /// </summary>
     public class BackdropControl : PluginUserControl
     {
@@ -55,7 +55,7 @@ namespace ConsoleHub
                         bmp.BeginInit();
                         bmp.CacheOption = BitmapCacheOption.OnLoad;
                         bmp.StreamSource = fs;
-                        bmp.DecodePixelWidth = 420; // klein = weich, spart Speicher und Füllrate
+                        bmp.DecodePixelWidth = 420; // small = soft, saves memory and fill rate
                         bmp.EndInit();
                     }
                     bmp.Freeze();
@@ -67,7 +67,7 @@ namespace ConsoleHub
 
         private void Show(ImageSource src, int id)
         {
-            if (id != request) return; // inzwischen schon weitergeblättert
+            if (id != request) return; // already scrolled on in the meantime
             var incoming = aOnTop ? b : a;
             var outgoing = aOnTop ? a : b;
             aOnTop = !aOnTop;

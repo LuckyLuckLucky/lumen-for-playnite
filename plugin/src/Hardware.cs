@@ -10,7 +10,7 @@ using System.Windows.Media.Media3D;
 
 namespace ConsoleHub
 {
-    /// <summary>Ein Objekt auf der 3D-Bühne (Hülle aus dem Regal oder Hardware-Modell).</summary>
+    /// <summary>An object on the 3D stage (case from the shelf or hardware model).</summary>
     internal interface IStageObj
     {
         ModelVisual3D Visual { get; }
@@ -67,13 +67,13 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// 3.1 – Hardware-Modelle für Hauptmenü (PC-Tower, Konsole, Server, Tablet) und Konsolenwahl.
-    /// Eigene Dateien haben Vorrang (Ordnerstruktur in C:\Emulation\Modelle):
-    ///   _hub\pc.*  _hub\server.*  _hub\apps.*      – Hauptmenü
-    ///   &lt;konsole&gt;\konsole.*                         – Konsolen-Gehäuse (Hauptmenü Emulation + Konsolenwahl)
-    ///   &lt;konsole&gt;\modell.*                          – Spiel-Modul/-Hülle im Regal (wie bisher)
-    /// Formate: .glb/.gltf (mit Farben) oder .stl/.obj (Form, wird in Konsolenfarbe eingefärbt); optional konsole.json / pc.json
-    /// ({ "color": "#5A4FCF", "rotateX": 0, "rotateY": 0, "rotateZ": 0 }). Fehlt eine Datei, baut der Hub ein eigenes Modell im Lumen-Stil.
+    /// 3.1 – Hardware models for the main menu (PC tower, console, server, tablet) and the console select.
+    /// Own files take precedence (folder structure in C:\Emulation\Modelle):
+    ///   _hub\pc.*  _hub\server.*  _hub\apps.*      – main menu
+    ///   &lt;konsole&gt;\konsole.*                         – console housing (main menu Emulation + console select)
+    ///   &lt;konsole&gt;\modell.*                          – game module/case on the shelf (as before)
+    /// Formats: .glb/.gltf (with colours) or .stl/.obj (shape, tinted in the console colour); optional konsole.json / pc.json
+    /// ({ "color": "#5A4FCF", "rotateX": 0, "rotateY": 0, "rotateZ": 0 }). If a file is missing, the hub builds its own model in Lumen style.
     /// </summary>
     internal class HwObj : IStageObj
     {
@@ -108,7 +108,7 @@ namespace ConsoleHub
         public static string Root => ExternalModel.Root;
         private static readonly string[] Ext = { ".glb", ".gltf", ".stl", ".obj" };
 
-        /// <summary>Datei für ein Hardware-Modell (oder null).</summary>
+        /// <summary>File for a hardware model (or null).</summary>
         public static string FileFor(string folder, string name)
         {
             var dir = Path.Combine(Root, folder);
@@ -119,9 +119,9 @@ namespace ConsoleHub
         private static readonly string[] ModelExt = { ".glb", ".gltf", ".stl", ".obj" };
 
         /// <summary>
-        /// 3.3: Konsolen-Gehaeuse haben einen eigenen Ordner, getrennt von den Modulen/Huellen im Regal:
-        ///   _konsolen\&lt;schluessel&gt;.glb (oder .gltf/.stl/.obj)   oder   _konsolen\&lt;schluessel&gt;\ (beliebiger Dateiname, z. B. entpackter Download)
-        /// Weiterhin gueltig: &lt;schluessel&gt;\konsole.*
+        /// 3.3: console housings have their own folder, separate from the modules/cases on the shelf:
+        ///   _konsolen\&lt;key&gt;.glb (or .gltf/.stl/.obj)   or   _konsolen\&lt;key&gt;\ (any file name, e.g. unpacked download)
+        /// Still valid: &lt;key&gt;\konsole.*
         /// </summary>
         public static string ConsoleFile(string key)
         {
@@ -143,7 +143,7 @@ namespace ConsoleHub
             return FileFor(key, "konsole");
         }
 
-        /// <summary>kind: "pc", "server", "apps" oder "console:&lt;schlüssel&gt;".</summary>
+        /// <summary>kind: "pc", "server", "apps" or "console:&lt;key&gt;".</summary>
         public static HwObj Create(string kind, PlatformInfo info)
         {
             var isConsole = kind.StartsWith("console:");
@@ -165,12 +165,12 @@ namespace ConsoleHub
             return b.Done();
         }
 
-        // ---------------- Dateien ----------------
+        // ---------------- Files ----------------
         private class Cfg
         {
             public string color { get; set; } public double rotateX { get; set; } public double rotateY { get; set; } public double rotateZ { get; set; }
-            public string up { get; set; }        // 3.3: welche Achse der Datei "oben" ist: y (Standard), -y, z, -z, x, -x
-            public bool flip { get; set; }        // 3.3: auf den Kopf stellen (Kurzform fuer up = "-y")
+            public string up { get; set; }        // 3.3: which axis of the file is "up": y (default), -y, z, -z, x, -x
+            public bool flip { get; set; }        // 3.3: turn upside down (short form for up = "-y")
             public double scale { get; set; } = 1; // R7: optional size factor per model
             public double lift { get; set; }       // R7: 0..0.8 blend colours toward light grey (near-black models)
             public double desat { get; set; }      // R7: 0..1 remove colour cast
@@ -214,7 +214,7 @@ namespace ConsoleHub
         private static Cfg ReadCfg(string file)
         {
             var cfgFile = Path.ChangeExtension(file, ".json");
-            if (!File.Exists(cfgFile)) cfgFile = Path.Combine(Path.GetDirectoryName(file), "konsole.json");   // Ordner-Form: _konsolen\<schluessel>\konsole.json
+            if (!File.Exists(cfgFile)) cfgFile = Path.Combine(Path.GetDirectoryName(file), "konsole.json");   // folder form: _konsolen\<key>\konsole.json
             try { return File.Exists(cfgFile) ? new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Cfg>(File.ReadAllText(cfgFile)) ?? new Cfg() : new Cfg(); }
             catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Model config " + cfgFile); return new Cfg(); }
         }
@@ -288,9 +288,9 @@ namespace ConsoleHub
                     group.Children.Add(new GeometryModel3D(p.Mesh, d) { BackMaterial = d });
                 }
             }
-            // drehen, mittig auf den Boden stellen, auf Bühnenhöhe skalieren
+            // rotate, stand centred on the floor, scale to stage height
             var rot = new Transform3DGroup();
-            // 3.3: "oben" der Datei auf Lumens Y-Achse drehen. glTF/OBJ sind meist Y-oben, STL (3D-Druck/CAD) und Blender-Rohdaten Z-oben -> STL standardmaessig Z-oben
+            // 3.3: rotate the file's "up" onto Lumen's Y axis. glTF/OBJ are mostly Y-up, STL (3D print/CAD) and raw Blender data Z-up -> STL defaults to Z-up
             var up = (cfg.flip ? "-y" : cfg.up) ?? (ext == ".stl" ? "z" : "y");
             switch ((up ?? "y").Trim().ToLowerInvariant())
             {
@@ -326,7 +326,7 @@ namespace ConsoleHub
             try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return null; }
         }
 
-        // ---------------- eigene Modelle im Lumen-Stil ----------------
+        // ---------------- own models in Lumen style ----------------
         private class Builder
         {
             private readonly Model3DGroup g = new Model3DGroup();
@@ -335,7 +335,7 @@ namespace ConsoleHub
 
             public HwObj Done()
             {
-                // Modell steht mittig auf y = -height/2 .. height/2 (wie die Hüllen)
+                // model stands centred on y = -height/2 .. height/2 (like the cases)
                 return new HwObj(g, height, mats);
             }
 
@@ -361,7 +361,7 @@ namespace ConsoleHub
                 return mg;
             }
 
-            /// <summary>Quader (Mitte, Größe) mit optional abgerundeter Front (Fase).</summary>
+            /// <summary>Box (centre, size) with optionally rounded front (bevel).</summary>
             private void Box(Point3D c, Vector3D s, Material m, double bevel = 0)
             {
                 var mesh = new MeshGeometry3D();
@@ -369,7 +369,7 @@ namespace ConsoleHub
                 var b = Math.Min(bevel, Math.Min(s.X, s.Y) / 3);
                 if (b > 0)
                 {
-                    // Front mit Fase: inneres Rechteck + 4 schräge Flächen
+                    // front with bevel: inner rectangle + 4 slanted faces
                     Quad(mesh, new Point3D(x0 + b, y0 + b, z1), new Point3D(x1 - b, y0 + b, z1), new Point3D(x1 - b, y1 - b, z1), new Point3D(x0 + b, y1 - b, z1));
                     var zf = z1 - b;
                     Quad(mesh, new Point3D(x0, y0, zf), new Point3D(x1, y0, zf), new Point3D(x1 - b, y0 + b, z1), new Point3D(x0 + b, y0 + b, z1));
@@ -379,11 +379,11 @@ namespace ConsoleHub
                     z1 = zf;
                 }
                 else Quad(mesh, new Point3D(x0, y0, z1), new Point3D(x1, y0, z1), new Point3D(x1, y1, z1), new Point3D(x0, y1, z1));
-                Quad(mesh, new Point3D(x1, y0, z0), new Point3D(x0, y0, z0), new Point3D(x0, y1, z0), new Point3D(x1, y1, z0));   // hinten
-                Quad(mesh, new Point3D(x0, y0, z0), new Point3D(x0, y0, z1), new Point3D(x0, y1, z1), new Point3D(x0, y1, z0));   // links
-                Quad(mesh, new Point3D(x1, y0, z1), new Point3D(x1, y0, z0), new Point3D(x1, y1, z0), new Point3D(x1, y1, z1));   // rechts
-                Quad(mesh, new Point3D(x0, y1, z1), new Point3D(x1, y1, z1), new Point3D(x1, y1, z0), new Point3D(x0, y1, z0));   // oben
-                Quad(mesh, new Point3D(x0, y0, z0), new Point3D(x1, y0, z0), new Point3D(x1, y0, z1), new Point3D(x0, y0, z1));   // unten
+                Quad(mesh, new Point3D(x1, y0, z0), new Point3D(x0, y0, z0), new Point3D(x0, y1, z0), new Point3D(x1, y1, z0));   // back
+                Quad(mesh, new Point3D(x0, y0, z0), new Point3D(x0, y0, z1), new Point3D(x0, y1, z1), new Point3D(x0, y1, z0));   // left
+                Quad(mesh, new Point3D(x1, y0, z1), new Point3D(x1, y0, z0), new Point3D(x1, y1, z0), new Point3D(x1, y1, z1));   // right
+                Quad(mesh, new Point3D(x0, y1, z1), new Point3D(x1, y1, z1), new Point3D(x1, y1, z0), new Point3D(x0, y1, z0));   // top
+                Quad(mesh, new Point3D(x0, y0, z0), new Point3D(x1, y0, z0), new Point3D(x1, y0, z1), new Point3D(x0, y0, z1));   // bottom
                 g.Children.Add(new GeometryModel3D(mesh, m) { BackMaterial = m });
             }
 
@@ -398,24 +398,24 @@ namespace ConsoleHub
 
             private static readonly Color Dark = Color.FromRgb(0x1B, 0x1D, 0x24), Darker = Color.FromRgb(0x10, 0x11, 0x16), Accent = Color.FromRgb(0x7A, 0x8C, 0xFF), Teal = Color.FromRgb(0x2E, 0xE6, 0xC8);
 
-            // PC-Tower: dunkles Gehäuse, Glasfront mit Lichtleiste, Lüfter-Ringe, Einschalter
+            // PC tower: dark housing, glass front with light strip, fan rings, power button
             public void Tower()
             {
                 height = 1.75; double w = 0.78, d = 1.55, h = height;
                 Box(new Point3D(0, 0, 0), new Vector3D(w, h, d), Mat(Dark, 0.35), 0.05);
-                Box(new Point3D(0, 0.02, d / 2 + 0.006), new Vector3D(w * 0.86, h * 0.9, 0.02), Mat(Color.FromRgb(0x0C, 0x0D, 0x12), 0.6));   // Glasfront
-                Box(new Point3D(-w * 0.36, 0.02, d / 2 + 0.02), new Vector3D(0.025, h * 0.78, 0.012), Glow(Accent));                       // Lichtleiste
-                for (int i = 0; i < 3; i++)                                                                                                  // Lüfter
+                Box(new Point3D(0, 0.02, d / 2 + 0.006), new Vector3D(w * 0.86, h * 0.9, 0.02), Mat(Color.FromRgb(0x0C, 0x0D, 0x12), 0.6));   // glass front
+                Box(new Point3D(-w * 0.36, 0.02, d / 2 + 0.02), new Vector3D(0.025, h * 0.78, 0.012), Glow(Accent));                       // light strip
+                for (int i = 0; i < 3; i++)                                                                                                  // fans
                 {
                     var y = h * 0.28 - i * h * 0.27;
                     Box(new Point3D(0.04, y, d / 2 + 0.018), new Vector3D(w * 0.5, w * 0.5, 0.008), Glow(Color.FromArgb(255, 0x3A, 0x44, 0x88)));
                     Box(new Point3D(0.04, y, d / 2 + 0.022), new Vector3D(w * 0.34, w * 0.34, 0.008), Mat(Darker, 0.2));
                 }
-                Box(new Point3D(w * 0.3, h / 2 - 0.08, d * 0.25), new Vector3D(0.07, 0.012, 0.07), Glow(Teal));                            // Einschalter oben
-                Box(new Point3D(0, h / 2 + 0.004, -0.1), new Vector3D(w * 0.7, 0.01, d * 0.6), Mat(Darker, 0));                            // Lüftungsgitter oben
+                Box(new Point3D(w * 0.3, h / 2 - 0.08, d * 0.25), new Vector3D(0.07, 0.012, 0.07), Glow(Teal));                            // power button on top
+                Box(new Point3D(0, h / 2 + 0.004, -0.1), new Vector3D(w * 0.7, 0.01, d * 0.6), Mat(Darker, 0));                            // ventilation grille on top
             }
 
-            // Server-Rack: Einschübe mit Status-Lichtern
+            // Server rack: drawers with status lights
             public void Server()
             {
                 height = 1.8; double w = 0.95, d = 1.2, h = height;
@@ -431,7 +431,7 @@ namespace ConsoleHub
                 }
             }
 
-            // Tablet mit App-Raster auf dem Bildschirm
+            // Tablet with app grid on the screen
             public void Tablet()
             {
                 height = 1.0; double w = 1.5, h = height, d = 0.09;
@@ -440,7 +440,7 @@ namespace ConsoleHub
                 Quad(screen, new Point3D(-w * 0.45, -h * 0.42, d / 2 + 0.003), new Point3D(w * 0.45, -h * 0.42, d / 2 + 0.003), new Point3D(w * 0.45, h * 0.42, d / 2 + 0.003), new Point3D(-w * 0.45, h * 0.42, d / 2 + 0.003));
                 var m = Tex(AppGrid());
                 g.Children.Add(new GeometryModel3D(screen, m));
-                Box(new Point3D(0, -0.03, -d / 2 - 0.02), new Vector3D(0.5, 0.5, 0.04), Mat(Darker, 0));    // Ständer
+                Box(new Point3D(0, -0.03, -d / 2 - 0.02), new Vector3D(0.5, 0.5, 0.04), Mat(Darker, 0));    // stand
             }
 
             private static ImageSource AppGrid()
@@ -460,7 +460,7 @@ namespace ConsoleHub
                 return rtb;
             }
 
-            // Konsolen: gemeinsame Bauweise, Maße/Farben/Details je Konsole
+            // Consoles: shared construction, sizes/colours/details per console
             public void Console(string key, PlatformInfo info)
             {
                 var body = info?.Case?.Body ?? Dark;
@@ -489,8 +489,8 @@ namespace ConsoleHub
                         break;
                     case "gc":
                         height = 0.95; Box(new Point3D(0, 0, 0), new Vector3D(1.05, 0.95, 1.15), Mat(C(0x5B, 0x4F, 0xC8), 0.35), 0.06);
-                        Box(new Point3D(0, 0.49, -0.42), new Vector3D(0.7, 0.07, 0.12), Mat(C(0x3E, 0x35, 0x8E), 0.3));       // Griff
-                        Box(new Point3D(0, 0.48, 0.1), new Vector3D(0.8, 0.02, 0.8), Mat(C(0x4C, 0x42, 0xAE), 0.3));           // Deckel
+                        Box(new Point3D(0, 0.49, -0.42), new Vector3D(0.7, 0.07, 0.12), Mat(C(0x3E, 0x35, 0x8E), 0.3));       // handle
+                        Box(new Point3D(0, 0.48, 0.1), new Vector3D(0.8, 0.02, 0.8), Mat(C(0x4C, 0x42, 0xAE), 0.3));           // lid
                         for (int i = 0; i < 4; i++) Box(new Point3D(-0.36 + i * 0.24, -0.25, 0.58), new Vector3D(0.14, 0.12, 0.01), Mat(C(0x2E, 0x28, 0x6C), 0));
                         Box(new Point3D(0.35, 0.1, 0.585), new Vector3D(0.05, 0.05, 0.01), Glow(Teal));
                         break;
@@ -535,7 +535,7 @@ namespace ConsoleHub
                         }
                     default:
                         {
-                            // Heimkonsole allgemein: flaches Gehäuse in Konsolenfarbe mit Farbband und Leuchte (PS/Xbox/Sega …)
+                            // Generic home console: flat housing in console colour with colour band and light (PS/Xbox/Sega ...)
                             var tall = key == "ps5" || key == "xsx";
                             height = tall ? 1.4 : 0.42;
                             var w = tall ? 0.55 : 1.45; var d = tall ? 1.15 : 1.15;

@@ -13,22 +13,22 @@ using System.Windows.Threading;
 
 namespace ConsoleHub
 {
-    /// <summary>Ein Objekt auf der Bühne (Welt oder Konsole).</summary>
+    /// <summary>An object on the stage (world or console).</summary>
     internal class StageItem
     {
         public string Key, Title, Sub, Hint;
-        public PlatformInfo Info;           // Hülle/Modul-Form
-        public Game Game;                   // dessen Cover auf der Hülle liegt
-        public string Background;           // Hintergrundbild der Bühne
+        public PlatformInfo Info;           // case/module shape
+        public Game Game;                   // whose cover is on the case
+        public string Background;           // background image of the stage
         public Color Accent = Tokens.Accent;
-        public string Music;                // Musik-Kanal während das Objekt gewählt ist
-        public string Hardware;             // 3.1: "pc", "server", "apps", "console:<schlüssel>" – sonst Hülle mit Cover
+        public string Music;                // music channel while the object is selected
+        public string Hardware;             // 3.1: "pc", "server", "apps", "console:<key>" - otherwise case with cover
         public string Recent;               // 4.0 S3R/F4: last played game -> "Zuletzt <name>" pill under the title (null = Hint text instead)
     }
 
     /// <summary>
-    /// 3.0 – wiederverwendbare 3D-Bühne (Hauptmenü, Konsolenwahl, später weitere): dieselben Hüllen/Module wie im Regal,
-    /// Spiegelboden, Federbewegung, drehendes Objekt in der Mitte, Kamerafahrt beim Öffnen.
+    /// 3.0 - reusable 3D stage (main menu, console select, more later): the same cases/modules as on the shelf,
+    /// mirror floor, spring motion, rotating object in the centre, camera move on opening.
     /// </summary>
     internal class Stage3D
     {
@@ -64,13 +64,13 @@ namespace ConsoleHub
             this.items = items; this.pick = pick; this.back = back; this.extra = extra; this.resume = resume;
             sel = Math.Max(0, Math.Min(items.Count - 1, selected)); pos = sel;
 
-            // Hintergrund: Bild des gewählten Objekts, unscharf und abgedunkelt (Überblendung beim Wechsel)
-            // 3.2 (Perf): kein BlurEffect mehr (wurde jedes Bild neu auf der CPU/GPU berechnet) - ein winziges Bild, weich hochskaliert, sieht gleich unscharf aus
+            // background: image of the selected object, blurred and darkened (cross-fade on change)
+            // 3.2 (Perf): no BlurEffect any more (it recomputed every image on the CPU/GPU) - a tiny image, softly upscaled, looks equally blurred
             foreach (var bg in new[] { bgA, bgB }) { RenderOptions.SetBitmapScalingMode(bg, BitmapScalingMode.Linear); bg.Margin = new Thickness(-60); root.Children.Add(bg); }
             root.Children.Add(new Rectangle { Fill = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Tokens.Alpha(Tokens.StageBackdrop, 0x90), 0), new GradientStop(Tokens.Alpha(Tokens.StageBackdrop, 0xC8), 0.6), new GradientStop(Tokens.StageBackdrop, 1) }, 90) });
             root.Children.Add(new Rectangle { Fill = new RadialGradientBrush(Tokens.Black(0), Tokens.Black(0xB0)) { RadiusX = 0.75, RadiusY = 0.85 } });
 
-            // 3D: Licht wie im Regal, Spiegelung gedimmt
+            // 3D: light as on the shelf, reflection dimmed
             var lights = new Model3DGroup();
             lights.Children.Add(new AmbientLight(Color.FromRgb(0xA6, 0xA6, 0xA6)));
             lights.Children.Add(new DirectionalLight(Color.FromRgb(0x6A, 0x6A, 0x6A), new Vector3D(0.35, -0.45, -1)));
@@ -85,7 +85,7 @@ namespace ConsoleHub
             cam.LookDirection = new Vector3D(0, 0, -1); ((PerspectiveCamera)mirror.Camera).LookDirection = cam.LookDirection;
             mirror.Children.Add(new ModelVisual3D { Content = ml }); mirror.Children.Add(mirrorHost);
             var mirrorWrap = new Grid(); mirrorWrap.Children.Add(mirror);
-            // Spiegelung beginnt genau an der Unterkante des vorderen Objekts und läuft ~170 px aus
+            // reflection starts exactly at the bottom edge of the front object and fades out over ~170 px
             double sw = SystemParameters.PrimaryScreenWidth, sh = SystemParameters.PrimaryScreenHeight;
             var floorFront = Project(new Point3D(0, Baseline, 0.9), sw, sh).Y;
             var floorBack = Project(new Point3D(0, Baseline, -0.6), sw, sh).Y;
@@ -123,7 +123,7 @@ namespace ConsoleHub
             if (boxes.Any(x => x is LazyObj l && l.Inner == null))
                 root.Dispatcher.BeginInvoke(new Action(RealizeNext), DispatcherPriority.Background);
 
-            // Texte - 4.0 S3R/F4 (concept v2 "Main menu"): top bar = wordmark + status pill, title block, switcher, hint bar
+            // Texts - 4.0 S3R/F4 (concept v2 "Main menu"): top bar = wordmark + status pill, title block, switcher, hint bar
             heading = HubOverlay.T(headingText, 24, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.Bold);
             var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(72, 52, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
             brand.Children.Add(new Ellipse { Width = 14, Height = 14, Fill = HubOverlay.TextBrush, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center });
@@ -137,7 +137,7 @@ namespace ConsoleHub
                 brand.Children.Add(wm);
             }
             root.Children.Add(brand);
-            var clock = HubOverlay.T(DateTime.Now.ToString("HH:mm"), 22, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.Bold);
+            var clock = HubOverlay.T(Tokens.Clock(DateTime.Now), 22, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.Bold);
             clock.VerticalAlignment = VerticalAlignment.Center;
             // 4.0 S5e: status pill = controller (+ battery level when the pad reports one) · clock, like the concept board
             var padIcon = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 20, Foreground = HubOverlay.TextBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
@@ -149,7 +149,7 @@ namespace ConsoleHub
             statusRow.Children.Add(padIcon); statusRow.Children.Add(padText); statusRow.Children.Add(bell); statusRow.Children.Add(clockChip);
             Action refreshStatus = () =>
             {
-                clock.Text = DateTime.Now.ToString("HH:mm");
+                clock.Text = Tokens.Clock(DateTime.Now);
                 int? b = null; var wired = false;
                 try { b = Gamepad.Battery(out wired); } catch { }
                 padIcon.Visibility = b == null ? Visibility.Collapsed : Visibility.Visible;
@@ -217,13 +217,13 @@ namespace ConsoleHub
                 if (hit >= 0 && hit != sel && !leaving) { sel = hit; HubSound.Play("tick", 0.3); Selected(false); Start(); }
                 else Pad(PadButton.A);
             };
-            // durch eine andere Ansicht ersetzt -> nicht im Hintergrund weiterrechnen. 4.0 (S3.1): erst pruefen, ob die Buehne nicht gleich
-            // wieder eingehaengt wurde (Backdrop unter einem Panel -> Reopen verschiebt root aus einem lebenden Baum)
+            // replaced by another view -> do not keep computing in the background. 4.0 (S3.1): first check whether the stage is not re-attached
+            // right away (backdrop under a panel -> Reopen moves root out of a live tree)
             root.Unloaded += (s, e) => root.Dispatcher.BeginInvoke(new Action(() => { if (!root.IsLoaded) StopRender(); }), System.Windows.Threading.DispatcherPriority.Background);
             root.MouseWheel += (s, e) => Pad(e.Delta < 0 ? PadButton.Right : PadButton.Left);
         }
 
-        /// <summary>Bildschirmposition eines Punkts (Kamera wie oben, horizontales Sichtfeld wie in WPF).</summary>
+        /// <summary>Screen position of a point (camera as above, horizontal field of view as in WPF).</summary>
         private static Point Project(Point3D p, double w, double h)
         {
             var f = (w / 2) / Math.Tan(Fov * Math.PI / 360);
@@ -231,7 +231,7 @@ namespace ConsoleHub
             return new Point(w / 2 + p.X * f / dz, h / 2 - (p.Y - CamY) * f / dz);
         }
 
-        /// <summary>3.2: aktuelle Bühne (nur für die Diagnose).</summary>
+        /// <summary>3.2: current stage (diagnostics only).</summary>
         internal static Stage3D Active;
         private string headingText;
         internal Dictionary<string, object> Describe() => new Dictionary<string, object>
@@ -240,11 +240,11 @@ namespace ConsoleHub
             { "leaving", leaving }, { "rendering", rendering }, { "onRecent", onRecent }
         };
 
-        /// <summary>3.3: gebaute Buehne wiederverwenden (der Aufbau dauert ~3 s) - zurueck ins Hauptmenue ist damit sofort da.</summary>
+        /// <summary>3.3: reuse a built stage (building takes ~3 s) - back to the main menu is then instant.</summary>
         public void Reopen(int selected)
         {
             leaving = false; vel = 0;
-            foreach (var b in boxes) b.Move.BeginAnimation(TranslateTransform3D.OffsetZProperty, null);   // Einflug der gewaehlten Huelle zuruecksetzen
+            foreach (var b in boxes) b.Move.BeginAnimation(TranslateTransform3D.OffsetZProperty, null);   // reset the fly-in of the selected case
             sel = Math.Max(0, Math.Min(items.Count - 1, selected)); pos = sel;
             onRecent = false;   // focus rule: back on the main menu = focus on the world, not on the chip
             Show();
@@ -252,7 +252,7 @@ namespace ConsoleHub
 
         public void Show()
         {
-            // evtl. noch am alten Fenster-Container haengend
+            // possibly still attached to the old window container
             if (root.Parent is Decorator pd) pd.Child = null; else if (root.Parent is Panel pp) pp.Children.Remove(root);
             root.IsHitTestVisible = true; root.CacheMode = null;   // 4.0 (S3.1): was a frozen backdrop under a panel
             Active = this; headingText = heading.Text;
@@ -260,7 +260,7 @@ namespace ConsoleHub
             HubOverlay.ShowContent(root, OverlayLayout.Full, Pad, Closed, null, 0.45, 0.35);
             Selected(true);
             Layout(); Start();
-            // Einflug: Kamera fährt sanft heran
+            // fly-in: the camera moves in gently
             var a = new Point3DAnimation(new Point3D(0, CamY + 0.4, CamZ + 3), new Point3D(0, CamY, CamZ), Tokens.MotionLong) { EasingFunction = Tokens.EaseOut };
             cam.BeginAnimation(ProjectionCamera.PositionProperty, a);
             ((PerspectiveCamera)mirror.Camera).BeginAnimation(ProjectionCamera.PositionProperty, a);
@@ -268,7 +268,7 @@ namespace ConsoleHub
 
         private void Closed() { StopRender(); }
 
-        /// <summary>Hülle wie im Regal ankleiden (Form der Konsole, Cover des Spiels).</summary>
+        /// <summary>Dress up a case like on the shelf (console shape, game cover).</summary>
         internal static void Dress(ShelfControl.Box b, StageItem it)
         {
             var info = it.Info ?? PlatformInfo.Pc;
@@ -295,7 +295,7 @@ namespace ConsoleHub
             else if (!b.External) b.Spine.Brush = Textures.Solid(Textures.Darker(st.Body, 0.82));
         }
 
-        // ---------------- Bewegung ----------------
+        // ---------------- Motion ----------------
         private void Start() { if (rendering) return; rendering = true; lastFrame = TimeSpan.Zero; CompositionTarget.Rendering += Frame; }
         private void StopRender() { if (Active == this) Active = null; if (!rendering) return; rendering = false; CompositionTarget.Rendering -= Frame; }
 
@@ -346,7 +346,7 @@ namespace ConsoleHub
                 var z = 0.9 * (1 - near) - 0.5 * Math.Max(0, a - 1);
                 var rot = Math.Sign(d) * 24 * near;
                 if (i == sel && a < 0.05) { var ramp = Math.Min(1, Math.Max(0, t - 0.6) / 1.5); rot = 18 * Math.Sin(t * 0.7) * ramp; }
-                if (((b as LazyObj)?.Inner ?? b) is HwObj) scale *= Math.Min(1.0, 1.45 / Math.Max(0.1, b.H));   // hohe Geräte (Tower, Server) passend verkleinern
+                if (((b as LazyObj)?.Inner ?? b) is HwObj) scale *= Math.Min(1.0, 1.45 / Math.Max(0.1, b.H));   // scale tall devices (tower, server) down to fit
                 b.Scale.ScaleX = b.Scale.ScaleY = b.Scale.ScaleZ = scale;
                 b.Rot.Angle = rot;
                 b.Move.OffsetX = x; b.Move.OffsetY = Baseline + b.H * scale / 2; b.Move.OffsetZ = leaving && i == sel ? b.Move.OffsetZ : z;
@@ -398,7 +398,7 @@ namespace ConsoleHub
                 el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(i == sel ? 1 : 0.3, Tokens.MotionStd));
                 el.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(double.IsNaN(el.Width) ? 8 : el.ActualWidth, i == sel ? 22 : 8, Tokens.MotionStd));
             }
-            // Hintergrund überblenden
+            // cross-fade the background
             var top = bgA.Opacity < 0.5 ? bgA : bgB; var bottom = top == bgA ? bgB : bgA;
             top.Source = GameMedia.Bitmap(it.Background, 128);
             top.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.85, TimeSpan.FromMilliseconds(first ? 10 : 600)));
@@ -451,7 +451,7 @@ namespace ConsoleHub
             try { resume(it); } catch (Exception ex) { ConsoleHubPlugin.Log.Error(ex, "Stage3D resume"); }
         }
 
-        /// <summary>Objekt fliegt nach vorn, Bühne blendet aus, dann die Auswahl ausführen.</summary>
+        /// <summary>Object flies forward, stage fades out, then the selection is executed.</summary>
         private void Enter()
         {
             var it = items[sel]; var b = boxes[sel];

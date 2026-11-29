@@ -22,30 +22,31 @@ using System.Windows.Threading;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Theme-Element "ConsoleHub_Shelf": 3D-Regal mit Hüllen/Modulen je Konsole.
-    /// Playnites eigene Spieleliste bleibt unsichtbar darunter erhalten und übernimmt Auswahl, Controller-Eingabe und Start –
-    /// dieses Element zeigt nur an (und nimmt Mausklicks/Mausrad entgegen). Fehlt das Plugin, sieht man die normale Liste.
+    /// Theme element "ConsoleHub_Shelf": 3D shelf with cases/modules per console.
+    /// Playnite's own game list stays underneath, invisible, and handles selection, controller input and launch -
+    /// this element only displays (and accepts mouse clicks/wheel). If the plugin is missing, the normal list is shown.
     /// </summary>
     public class ShelfControl : PluginUserControl
     {
         internal static IPlayniteAPI Api;
         internal static ShelfControl Current;
-        /// <summary>Auswahl hat sich beruhigt (für den Hintergrund) – nicht bei jedem Schritt während schnellem Blättern.</summary>
+        /// <summary>Selection has settled (for the background) - not on every step during fast scrolling.</summary>
         internal static event Action<Game> Settled;
         internal static Game LastSettled;
 
-        // ---- Layout (Welt-Einheiten) ----
-        private const double Step1 = 1.46;      // Abstand Mitte -> erster Nachbar
-        private const double StepN = 1.14;      // Abstand zwischen weiteren Nachbarn
-        private const double PopZ = 0.62;       // ausgewählte Hülle kommt nach vorn
-        private const double Baseline = -0.72;  // Regalboden (Unterkante aller Hüllen)
-        private const double CamZ = 7.4, CamY = -0.18, Fov = 40;
+        // ---- Layout (world units) ----
+        private const double Step1 = 1.46;      // distance centre -> first neighbour
+        private const double StepN = 1.14;      // distance between further neighbours
+        private const double PopZ = 0.62;       // the selected case comes to the front
+        private const double Baseline = -0.72;  // shelf floor (bottom edge of all cases)
+        private const double CamZ = 7.4, CamY = -0.18;
+        private static double Fov => new[] { 46.0, 40.0, 35.0 }[Math.Max(0, Math.Min(2, HubSettings.Current.CoverSize))];   // N3 cover size S/M/L = camera zoom
         private const int Range = 7;
 
         private readonly Grid root = new Grid { ClipToBounds = false };
         private readonly Viewport3D view = new Viewport3D { ClipToBounds = false, IsHitTestVisible = true };
         private readonly ModelVisual3D boxesHost = new ModelVisual3D();
-        // Spiegelung: zweite Ansicht mit denselben Modellen, gespiegelt und mit gedimmtem Licht (keine teure Deckkraft-Maske)
+        // reflection: second view with the same models, mirrored and with dimmed light (no expensive opacity mask)
         private readonly Viewport3D mirrorView = new Viewport3D { ClipToBounds = true, IsHitTestVisible = false };
         private readonly ModelVisual3D mirrorsHost = new ModelVisual3D { Transform = new ScaleTransform3D(1, -1, 1, 0, Baseline, 0) };
         private readonly Rectangle mirrorFade = new Rectangle { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top };
@@ -78,11 +79,11 @@ namespace ConsoleHub
         private readonly DispatcherTimer focusGuard = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         private readonly DispatcherTimer settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
         private readonly DispatcherTimer rebuildTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
-        // 2.0: ruht die Auswahl, dreht sich die Hülle langsam hin und her (Rücken und Tiefe sichtbar)
+        // 2.0: when the selection rests, the case slowly turns back and forth (back and depth visible)
         private readonly DispatcherTimer sway = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         private DateTime swayStart, lastSwayTick = DateTime.Now;
 
-        // Bildraten-Messung (während Animation)
+        // frame-rate measurement (during animation)
         private int statFrames, statSlow;
         private double statTime, statWorst;
 
@@ -121,7 +122,7 @@ namespace ConsoleHub
             track.Children.Add(progressFill);
             counterBox.Children.Add(counter); counterBox.Children.Add(track);
 
-            // 3.0: keine farbige Aura mehr hinter der Hülle
+            // 3.0: no coloured aura behind the case any more
             root.Children.Add(mirrorView);
             root.Children.Add(mirrorFade);
             root.Children.Add(shelfLine);
@@ -129,7 +130,7 @@ namespace ConsoleHub
             root.Children.Add(counterBox);
             root.RenderTransform = new TransformGroup { Children = { shrink, shift, enter } };
             root.RenderTransformOrigin = new Point(0.5, 0.5);
-            root.Background = Brushes.Transparent; // Mausrad auch zwischen den Hüllen
+            root.Background = Brushes.Transparent; // mouse wheel also between the cases
             Content = root;
 
             Loaded += (s, e) => Dispatcher.BeginInvoke(new Action(Hook), DispatcherPriority.Loaded);
@@ -145,7 +146,7 @@ namespace ConsoleHub
             rebuildTimer.Tick += (s, e) => { rebuildTimer.Stop(); Rebuild(true); };
         }
 
-        // ---------------- Anbindung an Playnites Hauptansicht ----------------
+        // ---------------- Connection to Playnite's main view ----------------
         private void Hook()
         {
             if (hooked) return;
@@ -156,10 +157,10 @@ namespace ConsoleHub
                 {
                     if (p is Control c && c.Template?.FindName("PART_ListGameItems", c) is ListBox lb) { main = c; list = lb; break; }
                 }
-                if (list == null) return; // nicht in der Hauptansicht -> nichts tun
+                if (list == null) return; // not in the main view -> do nothing
                 hooked = true;
                 Current = this;
-                list.Opacity = 0;               // bleibt fokussierbar und steuert die Auswahl
+                list.Opacity = 0;               // stays focusable and controls the selection
                 list.IsHitTestVisible = false;
                 LightenList();
                 list.SelectionChanged += (s, e) => OnSelection();
@@ -179,7 +180,7 @@ namespace ConsoleHub
                 window = Window.GetWindow(this);
                 if (window != null) window.Activated += (s, e) => Dispatcher.BeginInvoke(new Action(() => EnsureListFocus(true, true)), DispatcherPriority.Input);
                 tabs = TabFollower.Attach(main, vm);
-                // Musik je Reiter (Lautstärke wie in Playnites Vollbild-Einstellung "Hintergrundmusik")
+                // music per tab (volume as in Playnite's fullscreen setting "Background music")
                 double vol = 0.35;
                 try
                 {
@@ -199,7 +200,7 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Die unsichtbare Liste soll keine Arbeit mehr machen: keine Cover laden, keine Kachel-Effekte, kein animiertes Scrollen.
+        /// The invisible list should do no more work: no loading covers, no tile effects, no animated scrolling.
         /// </summary>
         private void LightenList()
         {
@@ -235,7 +236,7 @@ namespace ConsoleHub
             return null;
         }
 
-        /// <summary>3.2 (R10): Zeitpunkt der letzten Aenderung von Details/Filter - Ⓑ, das Playnite gerade zum Schliessen genutzt hat, darf nicht zusaetzlich "eine Ebene zurueck" ausloesen.</summary>
+        /// <summary>3.2 (R10): time of the last change of details/filter - Ⓑ, which Playnite just used to close, must not also trigger "one level back".</summary>
         internal static DateTime UiClosedAt = DateTime.MinValue;
 
         private bool IsDetailsOpen() => detailsProp?.GetValue(vm) is bool b && b;
@@ -247,13 +248,13 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Playnite gibt der (unsichtbaren) Liste nicht immer den Tastaturfokus zurück. Hat im aktiven Hauptfenster niemand den Fokus,
-        /// bekommt ihn die ausgewählte Hülle. Menüs, Suche, Filter usw. werden nie gestört.
+        /// Playnite does not always give keyboard focus back to the (invisible) list. If nobody has focus in the active main window,
+        /// the selected case gets it. Menus, search, filters etc. are never disturbed.
         /// </summary>
-        /// <summary>Nach dem Schließen eines Hub-Fensters: Tastatur-/Controller-Fokus zurück aufs Regal.</summary>
+        /// <summary>After closing a hub window: keyboard/controller focus back to the shelf.</summary>
         internal void FocusSoon()
         {
-            // 3.2 (R3): Playnite setzt den Fokus beim Entsperren/Listenwechsel gern auf die Benachrichtigungs-Taste -> zweimal zurueckholen
+            // 3.2 (R3): Playnite likes to put focus on the notification button when unlocking/switching lists -> take it back twice
             foreach (var ms in new[] { 180, 650 })
             {
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
@@ -262,7 +263,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Liegt der Fokus auf einer Knopf-Schaltflaeche der oberen Leiste (PART_Button...)?</summary>
+        /// <summary>Is focus on a button of the top bar (PART_Button...)?</summary>
         private static bool OnTopBarButton(DependencyObject d)
         {
             for (; d != null; d = (d is Visual || d is System.Windows.Media.Media3D.Visual3D) ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
@@ -303,10 +304,10 @@ namespace ConsoleHub
             list.Opacity = 1; list.IsHitTestVisible = true;
         }
 
-        // ---------------- Liste/Auswahl ----------------
+        // ---------------- List/selection ----------------
         private void OnItemsChanged()
         {
-            // Reiterwechsel: Playnite tauscht die Liste in mehreren Schritten -> kurz ausblenden, erst nach Ruhe neu aufbauen
+            // tab switch: Playnite swaps the list in several steps -> hide briefly, rebuild only after things settle
             if (!rebuildPending)
             {
                 rebuildPending = true;
@@ -345,7 +346,7 @@ namespace ConsoleHub
             if (list == null || rebuildPending) return;
             var t = list.SelectedIndex;
             if (t < 0) return;
-            // weite Sprünge (Suche, Mausrad-Sprung) nicht durch alle Hüllen animieren
+            // do not animate through all cases on long jumps (search, mouse-wheel jump)
             if (Math.Abs(t - pos) > 5) pos = t - Math.Sign(t - pos) * 3;
             target = t;
             UpdateHalo();
@@ -385,7 +386,7 @@ namespace ConsoleHub
             RenderFrame();
         }
 
-        // ---------------- Maus ----------------
+        // ---------------- Mouse ----------------
         private void OnClick(object sender, MouseButtonEventArgs e)
         {
             if (list == null) return;
@@ -442,7 +443,7 @@ namespace ConsoleHub
             CompositionTarget.Rendering += OnRendering;
         }
 
-        // 3.0: Hülle federt beim Spielstart kurz ein (Rückmeldung "gedrückt")
+        // 3.0: the case bounces briefly on game start (feedback "pressed")
         private double pressK = 1; private DateTime pressStart; private DispatcherTimer pressTimer;
         internal void PulseSelected()
         {
@@ -467,7 +468,7 @@ namespace ConsoleHub
 
         private void StartSway()
         {
-            if (!HubSettings.Current.ShelfSway) return;   // 4.0 S5h: Dev tab switch
+            if (!HubSettings.Current.ShelfSway || HubSettings.Current.ReducedMotion) return;   // 4.0 S5h: Dev tab switch; N3: reduced motion
             swayStart = DateTime.Now.AddSeconds(1.6);
             if (sway.Tag == null) { sway.Tag = 1; sway.Tick += (s, e) => SwayStep(); }
             sway.Start();
@@ -475,7 +476,7 @@ namespace ConsoleHub
 
         private void SwayStep()
         {
-            if (rendering || !IsVisible || !HubSettings.Current.ShelfSway) { sway.Stop(); return; }
+            if (rendering || !IsVisible || !HubSettings.Current.ShelfSway || HubSettings.Current.ReducedMotion) { sway.Stop(); return; }
             var now = DateTime.Now; var dt = now - lastSwayTick; lastSwayTick = now;
             // 4.0 S5d: no 3D re-render every 33 ms behind details / quick menu (P01 S14/S21); the sway clock is frozen meanwhile (no jump)
             if (IsDetailsOpen() || PauseSway?.Invoke() == true) { if (dt.TotalSeconds < 1) swayStart += dt; return; }
@@ -507,7 +508,7 @@ namespace ConsoleHub
             }
             var dt = Math.Min(0.05, raw);
             lastFrame = now;
-            // kritisch gedämpfte Feder: schnell, weich, ohne Überschwingen – auch bei gehaltener Taste
+            // critically damped spring: fast, soft, no overshoot - even with a held button
             const double k = 150, c = 24.5;
             vel += ((target - pos) * k - vel * c) * dt;
             pos += vel * dt;
@@ -525,7 +526,7 @@ namespace ConsoleHub
             List<int> drop = null;
             foreach (var idx in boxes.Keys) if (idx < first || idx > last) (drop ?? (drop = new List<int>())).Add(idx);
             if (drop != null) foreach (var idx in drop) { Release(boxes[idx]); boxes.Remove(idx); }
-            // von der Mitte nach außen anlegen -> Texturen der Mitte zuerst
+            // build from the centre outwards -> centre textures first
             var center = (int)Math.Round(pos);
             for (int o = 0; o <= Range + 1; o++)
             {
@@ -544,7 +545,7 @@ namespace ConsoleHub
             }
             foreach (var kv in boxes) Layout(kv.Value, kv.Key - pos);
 
-            // Zeichenreihenfolge: hinten zuerst (für die halbtransparenten Glanzflächen)
+            // draw order: back first (for the semi-transparent gloss surfaces)
             var ordered = boxes.Values.OrderByDescending(b => Math.Abs(b.Index - pos)).ToList();
             var children = boxesHost.Children;
             bool same = children.Count == ordered.Count;
@@ -565,7 +566,7 @@ namespace ConsoleHub
             var x = s * (a <= 1 ? a * Step1 : Step1 + (a - 1) * StepN);
             var z = PopZ * (1 - near) - 0.12 * Math.Max(0, a - 1);
             var scale = (1 - 0.16 * near) * (a < 0.5 ? pressK : 1);
-            var rot = s * 16 * near - 7 * (1 - near); // Nachbarn nach außen gedreht, Mitte leicht schräg -> Rücken sichtbar
+            var rot = s * 16 * near - 7 * (1 - near); // neighbours turned outwards, centre slightly angled -> back visible
             var y = Baseline + b.H * scale / 2;
 
             b.Scale.ScaleX = scale; b.Scale.ScaleY = scale; b.Scale.ScaleZ = scale;
@@ -577,18 +578,18 @@ namespace ConsoleHub
             b.SetFrame(Math.Max(0, 1 - a * 2.2));
         }
 
-        // ---------------- Overlays (Leuchten, Regalkante, Spiegelungs-Auslauf, Zähler) ----------------
+        // ---------------- Overlays (glow, shelf edge, reflection fade-out, counter) ----------------
         private void PlaceOverlays()
         {
             var w = ActualWidth; var h = ActualHeight;
             if (w <= 0 || h <= 0) return;
             var c = Project(new Point3D(0, Baseline + 0.7, PopZ));
-            var shelf = Project(new Point3D(0, Baseline, PopZ)); // 3.1: Boden an der Unterkante der gewählten Hülle
+            var shelf = Project(new Point3D(0, Baseline, PopZ)); // 3.1: floor at the bottom edge of the selected case
             halo.Width = w * 0.62; halo.Height = h * 1.05;
             halo.Margin = new Thickness(c.X - halo.Width / 2, c.Y - halo.Height / 2, 0, 0);
             shelfLine.Width = w * 0.9;
             shelfLine.Margin = new Thickness(w * 0.05, shelf.Y + 2, 0, 0);
-            // Spiegelung läuft ab der Regalkante nach ~165 px in den Boden aus
+            // reflection fades into the floor after ~165 px from the shelf edge
             mirrorFade.Margin = new Thickness(0, shelf.Y, 0, 0);
             mirrorFade.Height = Math.Max(0, h - shelf.Y);
             mirrorFadeBrush.StartPoint = new Point(0, 0);
@@ -611,7 +612,7 @@ namespace ConsoleHub
             haloStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(col, new Duration(Tokens.MotionSlow)));
         }
 
-        // ---------------- Hüllen ----------------
+        // ---------------- Cases ----------------
         private Box Acquire()
         {
             var b = pool.Count > 0 ? pool.Pop() : new Box();
@@ -637,13 +638,13 @@ namespace ConsoleHub
             if (model != null)
             {
                 b.ApplyExternal(model, info.Key);
-                st = Textures.LabelStyle(info.Key, model.LabelAspect); // nur das Cover, passend zum Etikett
+                st = Textures.LabelStyle(info.Key, model.LabelAspect); // only the cover, matching the label
             }
             else b.ApplyStyle(st);
             var cover = CoverPath(g);
             var title = g?.Name ?? "";
 
-            // Vorderseite: fertige Textur sofort, sonst einfarbig bis der Hintergrund-Thread fertig ist
+            // front: finished texture immediately, otherwise a solid colour until the background thread is done
             var front = Textures.TryFront(Textures.FrontKey(st, g, cover));
             if (front != null) { b.Front.Brush = front.Brush; b.Glow = front.Glow; }
             else
@@ -657,7 +658,7 @@ namespace ConsoleHub
                 }, () => Math.Abs(index - PosSnapshot), () => b.Item == item);
             }
 
-            // Rücken
+            // back
             if (b.External) { }
             else if (st.SpineTitle)
             {
@@ -716,7 +717,7 @@ namespace ConsoleHub
 
             public Box()
             {
-                // BackMaterial = gleiche Seite: in der gespiegelten Ansicht kehrt sich die Flächenrichtung um
+                // BackMaterial = same side: in the mirrored view the face direction flips
                 front = new GeometryModel3D { Material = Front, BackMaterial = Front };
                 back = new GeometryModel3D { Material = Back, BackMaterial = Back };
                 spine = new GeometryModel3D { Material = Spine, BackMaterial = Spine };
@@ -732,7 +733,7 @@ namespace ConsoleHub
                 group.Children.Add(ext);
                 group.Transform = new Transform3DGroup { Children = { Scale, new RotateTransform3D(Rot), Move } };
                 Visual.Content = group;
-                Mirror.Content = group; // gleiche Modelle, nur anders eingehängt
+                Mirror.Content = group; // same models, just hung differently
             }
 
             public void ApplyStyle(CaseStyle st)
@@ -750,7 +751,7 @@ namespace ConsoleHub
                 glareMat.Brush = st.Gloss >= 0.9 ? GlossyGlare : MatteGlare;
             }
 
-            /// <summary>Echtes 3D-Modell (glTF) statt der berechneten Form; das Etikett bekommt das Cover.</summary>
+            /// <summary>Real 3D model (glTF) instead of the computed shape; the label gets the cover.</summary>
             public void ApplyExternal(ExternalModel m, string key)
             {
                 if (styleKey == "ext:" + key) return;
@@ -795,7 +796,7 @@ namespace ConsoleHub
                 if (Math.Abs(o - lastFrame) < 0.01) return;
                 lastFrame = o;
                 if (External) return;
-                o = 0; // 2.0: kein weißer Auswahlrahmen mehr (Hülle wird durch Größe, Licht und Leuchten hervorgehoben)
+                o = 0; // 2.0: no white selection frame any more (the case is highlighted by size, light and glow)
                 frame.Material = o < 0.02 ? null : frameMat;
                 frame.BackMaterial = frame.Material;
                 frameBrush.Opacity = o * 0.85;
@@ -803,7 +804,7 @@ namespace ConsoleHub
 
             private static Brush MakeGlare(double k)
             {
-                // schräger Glanzstreifen wie auf einer Kunststoffhülle (Module matter)
+                // slanted gloss streak like on a plastic case (modules more matte)
                 var b = new LinearGradientBrush { StartPoint = new Point(0, 0.15), EndPoint = new Point(1, 0.85) };
                 b.GradientStops.Add(new GradientStop(Tokens.White(0), 0.0));
                 b.GradientStops.Add(new GradientStop(Tokens.White(0), 0.30));
@@ -820,7 +821,7 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// Hält den aktiven Reiter in der oberen Leiste sichtbar und mittig (bei vielen Konsolen-Reitern wichtig), mit weichem Scrollen.
+    /// Keeps the active tab in the top bar visible and centred (important with many console tabs), with smooth scrolling.
     /// </summary>
     internal class TabFollower
     {

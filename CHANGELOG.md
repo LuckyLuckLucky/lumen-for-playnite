@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 – in the repository (release pending)
+- 12 UI languages: English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 (Settings → Language). Translations are plain json files in `plugin/` – corrections welcome.
+- Settings → Interface: start in the main menu, your last world or your last console; 12/24-hour clock; reduced motion; hide consoles without games; cover size S/M/L. Screensaver style: artwork, clock or black.
+- Stats → History: play time per console for the last 8 weeks or 6 months.
+- Faster start: the main menu appears a few seconds after Playnite loads; cover/logo lookups run in the background.
+- In-game menu opens without stutter (game pause and brightness work off the UI thread), ignores a double press, closes when the game exits.
+- New logo and start animation; frame-rate overlay in Settings → Dev; the log file is capped at 2 MB.
+
 ## 1.0.0 – first public release
 - Boot screen, 3D main menu with four worlds (PC · Emulation · Recompilation · Apps), 3D console selection, shelves with 3D cases and cartridges.
 - First-boot setup (language, Lumen folder, input, sound, worlds, recompilation launchers, apps, emulators, optional keys, save backups, 3D models).

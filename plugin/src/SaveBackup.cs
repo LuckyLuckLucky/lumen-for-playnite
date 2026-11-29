@@ -13,10 +13,10 @@ using System.Web.Script.Serialization;
 namespace ConsoleHub
 {
     /// <summary>
-    /// C1 – Spielstand-Sicherung nach jedem Spiel, mit Versionen (Ziel: Dropbox-Ordner aus den Einstellungen).
-    ///  - PC-Spiele: Ludusavi (C:\Emulation\Tools\Ludusavi, Datenbank mit Speicherorten tausender Spiele)
-    ///  - eigenständige Spiele: zusätzlich die Spielstände der Steam-Emulatoren (GSE/Goldberg/CODEX/RUNE/OnlineFix)
-    ///  - Emulator-Spiele: Speicherordner des Emulators + Spielstände neben der ROM
+    /// C1 – Save backup after every game, with versions (target: Dropbox folder from the settings).
+    ///  - PC games: Ludusavi (C:\Emulation\Tools\Ludusavi, database with save locations of thousands of games)
+    ///  - standalone games: additionally the saves of the Steam emulators (GSE/Goldberg/CODEX/RUNE/OnlineFix)
+    ///  - emulator games: the emulator's save folder + saves next to the ROM
     /// </summary>
     internal class SaveBackup
     {
@@ -30,7 +30,7 @@ namespace ConsoleHub
 
         private static string Root => LumenPaths.Saves;
 
-        // Speicherorte je Emulator (Ordnername unter C:\Emulation\Emulators bzw. Emulator-Name) – relativ zum Emulator oder absolut
+        // save locations per emulator (folder name under C:\Emulation\Emulators or emulator name) - relative to the emulator or absolute
         private static readonly Dictionary<string, string[]> EmuSaves = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             { "Dolphin", new[] { @"User\GC", @"User\Wii\title", @"User\StateSaves", @"%APPDATA%\Dolphin Emulator\GC", @"%USERPROFILE%\Documents\Dolphin Emulator\GC", @"%USERPROFILE%\Documents\Dolphin Emulator\Wii\title" } },
@@ -48,7 +48,7 @@ namespace ConsoleHub
             { "RetroArch", new[] { "saves", "states" } },
         };
 
-        /// <summary>Nach dem Spiel (im Hintergrund).</summary>
+        /// <summary>After the game (in the background).</summary>
         public void AfterGame(Game g)
         {
             if (!HubSettings.Current.SaveBackup || g == null || string.IsNullOrWhiteSpace(Root)) return;
@@ -72,7 +72,7 @@ namespace ConsoleHub
                 var r = Run($"backup --force --api --format zip --full-limit 2 --differential-limit {Math.Max(0, keep / 2 - 1)} --path \"{Path.Combine(Root, "PC")}\" \"{title}\"", 300);
                 rep.Line($"Save backed up (Ludusavi): {g.Name} -> {title}{(r == null ? " (failed)" : "")}");
             }
-            // eigenständige Spiele: Steam-Emulator-Spielstände zusätzlich
+            // standalone games: Steam emulator saves in addition
             var appid = LocalAchievements.AppIdOf(g.Id);
             if (g.PluginId == Guid.Empty && appid != null)
             {
@@ -98,7 +98,7 @@ namespace ConsoleHub
                     if (!Path.IsPathRooted(p)) { if (emuDir == null) continue; p = Path.Combine(emuDir, p); }
                     if (Directory.Exists(p) && DirSize(p) < 800L * 1024 * 1024) dirs.Add(p);
                 }
-            // Spielstände neben der ROM (mGBA, melonDS, RetroArch-Kerne ...)
+            // saves next to the ROM (mGBA, melonDS, RetroArch cores ...)
             var files = new List<string>();
             foreach (var rom in g.Roms ?? new System.Collections.ObjectModel.ObservableCollection<GameRom>())
             {
@@ -136,13 +136,13 @@ namespace ConsoleHub
             }
             if (File.Exists(zip)) File.Delete(zip);
             File.Move(tmp, zip);
-            // ältere Versionen aufräumen (je Spiel)
+            // clean up older versions (per game)
             var mine = Directory.GetFiles(targetDir, "*_" + Safe(game) + ".zip").OrderByDescending(f => f).ToList();
             foreach (var old in mine.Skip(Math.Max(1, HubSettings.Current.BackupVersions))) try { File.Delete(old); } catch { }
             rep.Line($"Save backed up: {game} -> {zip}");
         }
 
-        // ---------- Wiederherstellen ----------
+        // ---------- Restore ----------
         public class Version { public string Label, Id, Zip, Title; public DateTime When; }
 
         public List<Version> Versions(Game g)
@@ -177,7 +177,7 @@ namespace ConsoleHub
                             var map = new Dictionary<string, string>();
                             var m = z.GetEntry("_herkunft.txt");
                             using (var rd = new StreamReader(m.Open())) foreach (var l in rd.ReadToEnd().Split('\n')) { var p = l.TrimEnd('\r').Split('\t'); if (p.Length == 2) map[p[0]] = p[1]; }
-                            // vorher den aktuellen Stand sichern
+                            // back up the current state first
                             Zip(Path.Combine(Root, "Vor-Wiederherstellung"), g.Name, map.Where(x => x.Key.StartsWith("ordner")).Select(x => x.Value).Where(Directory.Exists).ToList(), map.Where(x => x.Key.StartsWith("datei/")).Select(x => x.Value).Where(File.Exists).ToList());
                             foreach (var e in z.Entries)
                             {
@@ -186,7 +186,7 @@ namespace ConsoleHub
                                 if (e.FullName.StartsWith("datei/")) map.TryGetValue(e.FullName, out target);
                                 else { var slash = e.FullName.IndexOf('/'); if (slash > 0 && map.TryGetValue(e.FullName.Substring(0, slash + 1), out var root)) target = Path.Combine(root, e.FullName.Substring(slash + 1).Replace('/', '\\')); }
                                 if (target == null) continue;
-                                // 3.2: nur innerhalb des gesicherten Ordners schreiben (kein "..\" aus einem manipulierten Archiv)
+                                // 3.2: write only inside the backed-up folder (no "..\" from a manipulated archive)
                                 if (!e.FullName.StartsWith("datei/"))
                                 {
                                     var slash2 = e.FullName.IndexOf('/'); var baseDir = Path.GetFullPath(map[e.FullName.Substring(0, slash2 + 1)]).TrimEnd('\\') + "\\";
@@ -231,7 +231,7 @@ namespace ConsoleHub
             HubOverlay.Show(L.T("Saves: ") + g.Name, items, OverlayLayout.Center, L.T($"{vs.Count} versions in {Root}"));
         }
 
-        // ---------- Hilfen ----------
+        // ---------- Helpers ----------
         private string LudusaviTitle(Game g)
         {
             if (!File.Exists(Ludusavi)) return null;

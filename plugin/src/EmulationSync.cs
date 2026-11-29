@@ -48,7 +48,7 @@ namespace ConsoleHub
         public string Profile { get; set; }
     }
 
-    /// <summary>Gleicht Emulatoren, Profile, Plattformen und Scanner in Playnite mit emulation.json ab (idempotent).</summary>
+    /// <summary>Syncs emulators, profiles, platforms and scanners in Playnite with emulation.json (idempotent).</summary>
     internal class EmulationSync
     {
         private readonly IPlayniteAPI api;
@@ -63,7 +63,7 @@ namespace ConsoleHub
 
         public string RomRoot => cfg.RomRoot;
 
-        /// <returns>true, wenn sich etwas geändert hat (dann sollte ein Scan folgen)</returns>
+        /// <returns>true if something changed (a scan should then follow)</returns>
         public bool Run(string cfgPath, string dataDir)
         {
             var db = api.Database;
@@ -71,7 +71,7 @@ namespace ConsoleHub
             var errors = 0;
             using (db.BufferedUpdate())
             {
-                // ---- Emulatoren + Profile
+                // ---- Emulators + profiles
                 foreach (var ec in cfg.Emulators)
                 {
                     var def = api.Emulation.Emulators.FirstOrDefault(d => Eq(d.Id, ec.BuiltInId));
@@ -126,7 +126,7 @@ namespace ConsoleHub
                     else { db.Emulators.Update(emu); }
                 }
 
-                // ---- veraltete Scanner entfernen
+                // ---- remove obsolete scanners
                 foreach (var sc in db.GameScanners.ToList())
                 {
                     if (cfg.RemoveScannersInDirectories.Any(d => Eq(Norm(sc.Directory), Norm(d))))
@@ -136,7 +136,7 @@ namespace ConsoleHub
                     }
                 }
 
-                // ---- Scanner je System
+                // ---- Scanner per system
                 foreach (var sys in cfg.Systems)
                 {
                     var emu = db.Emulators.FirstOrDefault(e => Eq(e.Name, sys.Emulator));
@@ -169,7 +169,7 @@ namespace ConsoleHub
                 }
             }
 
-            // Konfigurationsänderung erkennen (Hash der emulation.json)
+            // detect configuration change (hash of emulation.json)
             var hash = Hash(File.ReadAllText(cfgPath));
             var hashFile = Path.Combine(dataDir, "emulation.hash");
             var old = File.Exists(hashFile) ? File.ReadAllText(hashFile) : "";

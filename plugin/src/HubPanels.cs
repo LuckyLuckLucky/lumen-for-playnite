@@ -10,18 +10,18 @@ using System.Windows.Media;
 
 namespace ConsoleHub
 {
-    /// <summary>E1 Einstellungen, E2 Zustand, E7 "Was ist neu", E3 Patchnotes – alles per Controller.</summary>
+    /// <summary>E1 Settings, E2 State, E7 "What's new", E3 Patch notes – all by controller.</summary>
     internal static class HubPanels
     {
         internal static IPlayniteAPI Api;
         internal static Action RunPipeline = () => { };
         internal static Func<string> LastRun = () => "–";
         internal static Reporter Rep;
-        public const string Version = "1.0";
-        /// <summary>Version, für die der Inhalt von WhatsNew() geschrieben ist (der Smoke-Test prüft, dass sie zu Version passt).</summary>
-        public const string WhatsNewFor = "1.0";
+        public const string Version = "1.1";
+        /// <summary>Version for which the content of WhatsNew() is written (the smoke test checks that it matches Version).</summary>
+        public const string WhatsNewFor = "1.1";
 
-        // ---------------- E1 Einstellungen ----------------
+        // ---------------- E1 Settings ----------------
         private static Action settingsClosed;
         /// <summary>Back from a Dev page (controller test, play time check): Settings again with the same close action, focus on that page's row.</summary>
         public static void ReopenSettings(string focusText) => Settings(settingsClosed, focusText);
@@ -47,15 +47,25 @@ namespace ConsoleHub
                 return it;
             }
             // 4.0 S5c: language (label in both languages so it can always be found)
-            items.Add(OverlayItem.H(L.German ? "Sprache" : "Language"));
-            items.Add(Choice("", "Language / Sprache", new[] { 0, 1 }, () => L.German ? 1 : 0, v => { s.Language = v == 1 ? "de" : "en"; L.Reset(); }, v => v == 1 ? "Deutsch" : "English"));
+            // N8: twelve languages; the row label always also says "Language" so it can be found in any language
+            var langIdx = Enumerable.Range(0, L.Languages.Length).ToArray();
+            items.Add(OverlayItem.H(L.T("Language")));
+            items.Add(Choice("", L.Translated ? L.T("Language") + " / Language" : "Language", langIdx, () => Math.Max(0, Array.FindIndex(L.Languages, x => x[0] == L.Lang)), v => { s.Language = L.Languages[v][0]; L.Reset(); }, v => L.Languages[v][1], L.T("Applies to screens opened afterwards")));
+            // N2/N3: interface
+            items.Add(OverlayItem.H(L.T("Interface")));
+            items.Add(Choice("\uE80F", L.T("Start in"), new[] { 0, 1, 2 }, () => s.StartView, v => s.StartView = v, v => v == 1 ? L.T("Last world") : v == 2 ? L.T("Last console") : L.T("Main menu"), L.T("Where Lumen opens after the start animation")));
+            items.Add(Choice("\uE823", L.T("Clock"), new[] { 0, 1 }, () => s.Clock12h ? 1 : 0, v => s.Clock12h = v == 1, v => v == 1 ? L.T("12 hours") : L.T("24 hours")));
+            items.Add(Toggle("", L.T("Reduced motion"), () => s.ReducedMotion, v => s.ReducedMotion = v, L.T("Shorter transitions, no shelf sway")));
+            items.Add(Toggle("", L.T("Hide consoles without games"), () => s.HideEmptyConsoles, v => s.HideEmptyConsoles = v));
+            items.Add(Choice("\uE740", L.T("Cover size"), new[] { 0, 1, 2 }, () => s.CoverSize, v => s.CoverSize = v, v => v == 0 ? L.T("Small") : v == 2 ? L.T("Large") : L.T("Medium"), L.T("Size of the boxes on the shelf")));
             items.Add(OverlayItem.H(L.T("Sound & picture")));
             items.Add(Toggle("\uE8D6", L.T("Music"), () => s.Music, v => { s.Music = v; MusicPlayer.Disabled = !v; MusicPlayer.Current?.SetVideoPlaying(false); }, L.T("Background music in menus and on the shelves")));
             items.Add(Toggle("\uE7F5", L.T("Sounds (navigation, achievements)"), () => s.Sounds, v => s.Sounds = v, L.T("Short generated sounds for select, back and pop-ups")));
             items.Add(Choice("\uE767", L.T("Sound volume"), new[] { 25, 50, 75, 100 }, () => s.SoundVolume, v => { s.SoundVolume = v; HubSound.Play("tick", 0.5); }, v => v + " %", L.T("Volume of the menu sounds")));
-            items.Add(Toggle("\uE768", "Start animation", () => s.BootAnimation, v => s.BootAnimation = v, L.T("Lumen logo when Playnite starts")));
+            items.Add(Toggle("\uE768", L.T("Start animation"), () => s.BootAnimation, v => s.BootAnimation = v, L.T("Lumen logo when Playnite starts")));
             items.Add(Toggle("", L.T("Classic intro"), () => s.ClassicIntro, v => s.ClassicIntro = v, L.T("Play the old video intro instead of the logo animation")));
             items.Add(Choice("\uE7F4", L.T("Screensaver"), new[] { 0, 2, 5, 10, 20, 30 }, () => s.ScreensaverMinutes, v => s.ScreensaverMinutes = v, v => v == 0 ? L.T("off") : L.T($"after {v} min"), L.T("Shows artwork from your library when idle")));
+            items.Add(Choice("", L.T("Screensaver style"), new[] { 0, 1, 2 }, () => s.ScreensaverStyle, v => s.ScreensaverStyle = v, v => v == 1 ? L.T("Clock") : v == 2 ? L.T("Black") : L.T("Artwork")));
             items.Add(OverlayItem.H(L.T("While playing")));
             items.Add(Toggle("\uE708", L.T("Do not disturb"), () => s.DoNotDisturb, v => s.DoNotDisturb = v, L.T("Notifications off, high performance, game prioritized")));
             items.Add(Toggle("\uE8BD", L.T("Discord status"), () => s.Discord, v => s.Discord = v, acc.HasDiscord ? L.T("“Now playing …” in Discord") : L.T("missing: DiscordAppId in Konten.json")));
@@ -115,11 +125,12 @@ namespace ConsoleHub
             items.Add(new OverlayItem { Icon = "\uE9D9", Text = L.T("Hub status"), Invoke = () => Status(BackToSettings(L.T("Hub status"))) });
             items.Add(new OverlayItem { Icon = "\uE789", Text = L.T("What's new in ") + Version, Invoke = () => WhatsNew(BackToSettings(L.T("What's new in ") + Version)) });
             items.Add(new OverlayItem { Icon = "\uE946", Text = L.T("About Lumen"), Invoke = () => About(BackToSettings(L.T("About Lumen"))) });
-            // 3.2: Testmodus unten in den Einstellungen (Diagnose-Kanal; blockiert JEDEN Spielstart; schaltet sich nach 4 h selbst aus)
+            // 3.2: test mode at the bottom of the settings (diagnostics channel; blocks EVERY game start; switches itself off after 4 h)
             items.Add(OverlayItem.H(L.T("Dev")));
             items.Add(Toggle("", L.T("Test mode"), () => s.Debug, v => { s.Debug = v; s.DebugUntil = v ? DateTime.Now.AddHours(4).ToString("yyyy-MM-ddTHH:mm:ss") : ""; }, L.T("Blocks all game launches; turns itself off after 4 hours; takes effect after restart")));
             // 4.0 S5h: Dev tab (owner request) - every useful switch + test actions in one place
             items.Add(Toggle("\uE7F4", L.T("Shelf idle sway"), () => s.ShelfSway, v => s.ShelfSway = v, L.T("Boxes on the shelf move slightly when idle (off = less GPU work)")));
+            items.Add(Toggle("\uE9D9", L.T("Frame-rate overlay"), () => s.FpsOverlay, v => { s.FpsOverlay = v; FpsOverlay.Apply(); }, L.T("Shows FPS and the longest frame in the top left corner (only while Lumen is in front)")));
             items.Add(Toggle("\uE962", L.T("Hide pointer with controller"), () => s.HideCursor, v => s.HideCursor = v, L.T("The mouse pointer disappears while you use the controller")));
             items.Add(Choice("\uE740", L.T("Panel scale"), new[] { 0, 80, 90, 100, 110, 125 }, () => s.UiScalePercent, v => s.UiScalePercent = v, v => v == 0 ? L.T("automatic") : v + " %", L.T("Size of menus and panels; applies when a panel opens")));
             items.Add(new OverlayItem { Icon = "\uE72C", Text = L.T("Run setup again"), Sub = L.T("The first-boot questions; nothing changes until you answer"), Invoke = () => { HubOverlay.Close(); Setup.Open(() => ReopenSettings(L.T("Run setup again"))); } });
@@ -144,7 +155,7 @@ namespace ConsoleHub
             t.Start();
         }
 
-        // ---------------- Ein/Aus & Beenden ----------------
+        // ---------------- On/Off & Exit ----------------
         private static bool powerAction;
         public static void Power()
         {
@@ -159,7 +170,7 @@ namespace ConsoleHub
             }, OverlayLayout.Center, L.T("Press Ⓐ twice to confirm"), L.T("Ⓐ Select   Ⓑ Back"), () => { if (!powerAction) Worlds.ShowMainMenu(); });
         }
 
-        // ---------------- E2 Zustand ----------------
+        // ---------------- E2 State ----------------
         /// <summary>Close action for a page opened from Settings: Ⓑ goes back exactly one level, to that row in Settings.</summary>
         private static Action BackToSettings(string row) => () => { if (HubOverlay.LastCloseByBack) ReopenSettings(row); };
 
@@ -196,7 +207,7 @@ namespace ConsoleHub
 
         private static string Names(IEnumerable<Game> g) { var l = g.Select(x => x.Name).Take(5).ToList(); return string.Join(", ", l) + (g.Count() > 5 ? " …" : ""); }
 
-        /// <summary>Fehlerzeilen aus dem Protokoll, in verständliche Sätze übersetzt.</summary>
+        /// <summary>Error lines from the log, translated into understandable sentences.</summary>
         private static List<Tuple<string, string>> Errors()
         {
             var r = new List<Tuple<string, string>>();
@@ -232,22 +243,22 @@ namespace ConsoleHub
             HubOverlay.Show(L.T("About Lumen"), items, OverlayLayout.Center, null, L.T("Ⓐ Select   Ⓑ Back"), closed);
         }
 
-        // ---------------- E7 Was ist neu ----------------
+        // ---------------- E7 What's new ----------------
         public static void WhatsNew(Action closed = null)
         {
             var news = new[]
             {
-                Tuple.Create("\uE7FC", L.T("Your PC is a console"), L.T("Boot screen, a 3D main menu with four worlds and a 3D console selection.")),
-                Tuple.Create("\uE8F1", L.T("Shelves"), L.T("Every console gets a shelf with 3D game cases and cartridges.")),
-                Tuple.Create("\uE72C", L.T("Quick setup"), L.T("A few questions set Lumen up – every answer can be changed later in Settings.")),
-                Tuple.Create("\uE990", L.T("Emulation built in"), L.T("47 systems are set up in Playnite; new game files appear on their own.")),
-                Tuple.Create("\uE7F4", L.T("Controller first"), L.T("Everything works with a pad – hold View + Menu for the quick menu, even in a game.")),
-                Tuple.Create("\uE72E", L.T("Your files stay yours"), L.T("No games, BIOS files, keys or third-party models are included.")),
+                Tuple.Create("\uE774", L.T("12 languages"), L.T("Lumen now speaks 12 languages – Settings → Language.")),
+                Tuple.Create("\uE771", L.T("Interface settings"), L.T("Start in your last world or console, 12-hour clock, reduced motion, cover size and more.")),
+                Tuple.Create("\uE945", L.T("Faster start"), L.T("The main menu appears in seconds; slow lookups now run in the background.")),
+                Tuple.Create("\uE9D2", L.T("Play history"), L.T("Stats → History: play time per console by week or month.")),
+                Tuple.Create("\uE7FC", L.T("Smoother in-game menu"), L.T("Opens without stutter over a running game.")),
+                Tuple.Create("\uE790", L.T("New logo"), L.T("A new Lumen mark and start animation.")),
             };
             HubOverlay.Show(L.T("New in Lumen ") + Version, news.Select(n => new OverlayItem { Icon = n.Item1, Text = n.Item2, Sub = n.Item3 }), OverlayLayout.Center, null, L.T("Ⓑ Close"), closed);
         }
 
-        // ---------------- E3 Patchnotes ----------------
+        // ---------------- E3 Patch notes ----------------
         public static void PatchNotes(Game g)
         {
             var info = UpdateScanner.Get(g.Id);
@@ -289,7 +300,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>3.0 – Look je Konsole: feste Akzentfarbe der Welt/Konsole (null = Standard). (Die Cover-Akzentfarbe B9 wurde in 3.2 entfernt.)</summary>
+    /// <summary>3.0 – Look per console: fixed accent colour of the world/console (null = default). (The cover accent colour B9 was removed in 3.2.)</summary>
     internal static class Accent
     {
         internal static IPlayniteAPI Api;
@@ -313,8 +324,8 @@ namespace ConsoleHub
             res["GlyphLightBrush"] = F(new SolidColorBrush(light));
             res["SelectionBrush"] = F(new SolidColorBrush(A(0x66)));
             res["SelectionLightBrush"] = F(new SolidColorBrush(A(0x33)));
-            // 3.3: wie der Standard-Boden (Constants.xaml) - bis ganz unten dunkel (deckend wie die Spiegel-Flaeche der Liste), nur leicht in die Konsolenfarbe getoent.
-            // Vorher blieb der Boden unten fast durchsichtig: bei hellem Hintergrundbild (Emulator/Recomp) endete die Dunkelheit sichtbar an der Unterkante der Liste.
+            // 3.3: like the default floor (Constants.xaml) - dark all the way down (opaque like the list's mirror surface), only slightly tinted in the console colour.
+            // Before, the floor stayed almost transparent at the bottom: with a bright background image (emulator/recomp) the darkness visibly ended at the bottom edge of the list.
             Color D(byte a, double t) => Color.FromArgb(a, (byte)(7 + (c.R - 7) * t), (byte)(7 + (c.G - 7) * t), (byte)(12 + (c.B - 12) * t));
             res["ShelfFloorBrush"] = F(new LinearGradientBrush(new GradientStopCollection { new GradientStop(D(0, 0.1), 0), new GradientStop(D(0, 0.1), 0.675), new GradientStop(D(0x99, 0.10), 0.70), new GradientStop(D(0xF4, 0.06), 0.92), new GradientStop(D(0xFF, 0.04), 1) }, 90));
         }

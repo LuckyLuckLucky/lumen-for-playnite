@@ -13,8 +13,8 @@ using System.Windows.Media.Animation;
 namespace ConsoleHub
 {
     /// <summary>
-    /// C5 – Spielzeit-Statistik und Jahresrückblick (ersetzt GameActivity). Jede Sitzung wird mitgeschrieben (sitzungen.json);
-    /// alte GameActivity-Daten werden einmalig übernommen.
+    /// C5 – Play-time statistics and year in review (replaces GameActivity). Every session is recorded (sitzungen.json);
+    /// old GameActivity data is imported once.
     /// </summary>
     internal static class Stats
     {
@@ -74,11 +74,12 @@ namespace ConsoleHub
         public static List<Session> All { get { lock (sync) return sessions?.Where(s => { var g = api?.Database.Games[s.G]; return g == null || !IsApp(g); }).ToList() ?? new List<Session>(); } }
         private static bool IsApp(Game g) => (g.Platforms?.Any(p => p.Name == "Apps") ?? false) || (g.GameId ?? "").StartsWith(Apps.GameIdPrefix);
 
-        // ======================= Anzeige =======================
+        // ======================= Display =======================
         private static int page;
         private static int range;   // Consoles page: 0 = total, 1 = this month, 2 = this week (Ⓨ cycles)
         private static Grid host;
-        private static readonly string[] Pages = { L.T("Overview"), L.T("Consoles"), L.T("Your year") };
+        private static string[] Pages => new[] { L.T("Overview"), L.T("Consoles"), L.T("History"), L.T("Your year") };
+        private static bool byMonth;   // N4 History page: false = last 8 weeks, true = last 6 months (Ⓨ)
 
         public static void Open(int startPage = 0)
         {
@@ -93,6 +94,7 @@ namespace ConsoleHub
             if (b == PadButton.Left || b == PadButton.LB) { page = (page + Pages.Length - 1) % Pages.Length; Render(); return true; }
             if (b == PadButton.Right || b == PadButton.RB) { page = (page + 1) % Pages.Length; Render(); return true; }
             if (b == PadButton.Y && page == 1) { range = (range + 1) % 3; HubSound.Play("tick", 0.4); Render(); return true; }
+            if (b == PadButton.Y && page == 2) { byMonth = !byMonth; HubSound.Play("tick", 0.4); Render(); return true; }
             return false;
         }
 
@@ -110,12 +112,12 @@ namespace ConsoleHub
             DockPanel.SetDock(head, Dock.Top); panel.Children.Add(head);
             // 4.0 S3R/F9: shared key-cap hint bar
             var hints = new List<Hint> { new Hint("◀▶", L.T("Page")) };
-            if (page == 1) hints.Add(new Hint("Y", L.T("Period")));
-            hints.Add(new Hint("B", L.T("Back"))); hints.Add(new Hint(null, L.T("Profile: ") + HubSettings.Current.ActiveProfile));
+            if (page == 1 || page == 2) hints.Add(new Hint("Y", L.T("Period")));
+            hints.Add(new Hint("B", L.T("Back"))); hints.Add(new Hint(null, L.T("Profile: ") + L.D(HubSettings.Current.ActiveProfile)));
             var foot = Hints.Bar(hints.ToArray());
             foot.Margin = new Thickness(0, 16, 0, 0);
             DockPanel.SetDock(foot, Dock.Bottom); panel.Children.Add(foot);
-            UIElement body = page == 0 ? Overview(mine) : page == 1 ? Consoles(mine) : Year(mine);
+            UIElement body = page == 0 ? Overview(mine) : page == 1 ? Consoles(mine) : page == 2 ? History(mine) : Year(mine);
             panel.Children.Add(body);
             var bg = new Border { Background = new LinearGradientBrush(Color.FromRgb(0x14, 0x14, 0x18), Color.FromRgb(0x07, 0x07, 0x0C), 90) };
             host.Children.Add(bg); host.Children.Add(panel);
@@ -132,7 +134,7 @@ namespace ConsoleHub
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
             g.ColumnDefinitions.Add(new ColumnDefinition());
-            // links: letzte 14 Tage als Balken
+            // left: last 14 days as bars
             var left = new StackPanel();
             var today = DateTime.Today;
             var days = Enumerable.Range(0, 14).Select(i => today.AddDays(i - 13)).ToList();
@@ -146,7 +148,7 @@ namespace ConsoleHub
             row.Children.Add(Tile(L.T("This week"), H(week))); row.Children.Add(Tile(L.T("This month"), H(month))); row.Children.Add(Tile(L.T("Sessions"), s.Count(x => x.S >= today.AddDays(-30)) + L.T(" in 30 days")));
             left.Children.Add(row);
             g.Children.Add(left);
-            // rechts: Top-Spiele 30 Tage
+            // right: top games 30 days
             var right = new StackPanel(); Grid.SetColumn(right, 2);
             right.Children.Add(Label(L.T("Most played (30 days)")));
             var top = s.Where(x => x.S >= today.AddDays(-30)).GroupBy(x => x.G).Select(x => new { id = x.Key, sec = x.Sum(y => y.E) }).OrderByDescending(x => x.sec).Take(6).ToList();
@@ -179,6 +181,57 @@ namespace ConsoleHub
             return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
         }
 
+        /// <summary>N4: play time per console per week (last 8) or per month (last 6) as a heat table.</summary>
+        private static UIElement History(List<Session> s)
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 40, 0, 0) };
+            var today = DateTime.Today;
+            var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            var n = byMonth ? 6 : 8;
+            var starts = Enumerable.Range(0, n).Select(i => byMonth ? new DateTime(today.Year, today.Month, 1).AddMonths(i - n + 1) : weekStart.AddDays(7 * (i - n + 1))).ToList();
+            Func<DateTime, DateTime> next = d => byMonth ? d.AddMonths(1) : d.AddDays(7);
+            sp.Children.Add(Label(byMonth ? L.T("Play time per console (last 6 months)") : L.T("Play time per console (last 8 weeks)")));
+            var inRange = s.Where(x => x.S >= starts[0]).ToList();
+            var per = inRange.GroupBy(x => string.IsNullOrEmpty(x.P) ? "PC" : x.P)
+                .Select(x => new { k = x.Key, total = x.Sum(y => y.E), cells = starts.Select(d => x.Where(y => y.S >= d && y.S < next(d)).Sum(y => y.E)).ToList() })
+                .OrderByDescending(x => x.total).Take(10).ToList();
+            if (per.Count == 0) { sp.Children.Add(HubOverlay.T(L.T("No sessions in this period."), 20, HubOverlay.DimBrush)); return sp; }
+            var max = Math.Max(1, per.SelectMany(x => x.cells).Max());
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+            for (int i = 0; i < n; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
+            for (int i = 0; i < n; i++)
+            {
+                var h = HubOverlay.T(byMonth ? starts[i].ToString("MMM", L.Culture) : starts[i].ToString("d MMM", L.Culture), 17, i == n - 1 ? HubOverlay.TextBrush : HubOverlay.DimBrush, null, FontWeights.SemiBold);
+                h.HorizontalAlignment = HorizontalAlignment.Center; Grid.SetColumn(h, i + 1); g.Children.Add(h);
+            }
+            var tot = HubOverlay.T(L.T("Total"), 17, HubOverlay.DimBrush, null, FontWeights.SemiBold); tot.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetColumn(tot, n + 1); g.Children.Add(tot);
+            var accent = Tokens.Brush(Tokens.Accent);
+            for (int r = 0; r < per.Count; r++)
+            {
+                var p = per[r];
+                g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(52) });
+                var name = HubOverlay.T(p.k, 22, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center; name.TextTrimming = TextTrimming.CharacterEllipsis;
+                Grid.SetRow(name, r + 1); g.Children.Add(name);
+                for (int i = 0; i < n; i++)
+                {
+                    var sec = p.cells[i];
+                    var cell = new Border { CornerRadius = new CornerRadius(10), Margin = new Thickness(4), Background = sec > 0 ? accent : EmptyCell, Opacity = sec > 0 ? 0.3 + 0.7 * sec / max : 1 };
+                    var host = new Grid(); host.Children.Add(cell);
+                    if (sec > 0) { var v = HubOverlay.T(sec < 60 ? "<1 min" : H(sec), 16, HubOverlay.TextBrush, null, FontWeights.SemiBold); v.HorizontalAlignment = HorizontalAlignment.Center; v.VerticalAlignment = VerticalAlignment.Center; host.Children.Add(v); }
+                    Grid.SetRow(host, r + 1); Grid.SetColumn(host, i + 1); g.Children.Add(host);
+                }
+                var t = HubOverlay.T(p.total < 60 ? "<1 min" : H(p.total), 20, HubOverlay.DimBrush); t.HorizontalAlignment = HorizontalAlignment.Right; t.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetRow(t, r + 1); Grid.SetColumn(t, n + 1); g.Children.Add(t);
+            }
+            sp.Children.Add(g);
+            return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
+        }
+
+        private static readonly Brush EmptyCell = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+
         private static UIElement Year(List<Session> all)
         {
             var year = DateTime.Today.Year;
@@ -207,7 +260,7 @@ namespace ConsoleHub
             sp.Children.Add(grid);
             sp.Children.Add(Label(L.T("Your game of the year")));
             sp.Children.Add(GameRow(topGame.id, topGame.sec, 1, 30));
-            // nacheinander einblenden
+            // fade in one after another
             int i = 0;
             foreach (UIElement c in grid.Children)
             {
@@ -217,7 +270,7 @@ namespace ConsoleHub
             return sp;
         }
 
-        // ---------- Bausteine ----------
+        // ---------- Building blocks ----------
         private static readonly Brush Pill = Tokens.Brush(Tokens.Pill); // 4.0 S3R/F9: no tint
         private static TextBlock Label(string s) { var t = HubOverlay.T(s.ToUpper(HubOverlay.De), 16, HubOverlay.DimBrush, null, FontWeights.SemiBold); t.Margin = new Thickness(0, 24, 0, 10); return t; }
         private static TextBlock Big(string s) => HubOverlay.T(s, 56, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.Bold);

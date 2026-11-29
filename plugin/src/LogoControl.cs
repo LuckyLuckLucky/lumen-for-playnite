@@ -15,8 +15,8 @@ using System.Windows.Media.Imaging;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Theme-Element "ConsoleHub_Logo": zeigt das Spiel-Logo (Extra Metadata Loader bzw. eigener Cache,
-    /// für Steam-Spiele automatisch von Steam geladen) – sonst den Titel in großer Schrift.
+    /// Theme element "ConsoleHub_Logo": shows the game logo (Extra Metadata Loader or own cache,
+    /// loaded automatically from Steam for Steam games) – otherwise the title in large type.
     /// </summary>
     public class LogoControl : PluginUserControl
     {
@@ -64,7 +64,7 @@ namespace ConsoleHub
             {
                 var bmp = new BitmapImage();
                 bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(file); bmp.DecodePixelHeight = 380; bmp.EndInit(); bmp.Freeze();
-                // zu dunkle Logos sind auf dem dunklen Hintergrund unlesbar -> dann lieber den Titel zeigen
+                // logos that are too dark are unreadable on the dark background -> better show the title
                 if (Luminance(bmp) < 0.28) return;
                 image.Source = bmp;
                 title.Visibility = Visibility.Collapsed;
@@ -72,7 +72,7 @@ namespace ConsoleHub
             catch { }
         }
 
-        /// <summary>Mittlere Helligkeit (0..1) der sichtbaren Pixel eines Bildes.</summary>
+        /// <summary>Average brightness (0..1) of the visible pixels of an image.</summary>
         private static double Luminance(BitmapSource src)
         {
             try
@@ -82,7 +82,7 @@ namespace ConsoleHub
                 var px = new byte[stride * h];
                 conv.CopyPixels(px, stride, 0);
                 double sum = 0, weight = 0;
-                for (int i = 0; i < px.Length; i += 16) // jedes 4. Pixel reicht
+                for (int i = 0; i < px.Length; i += 16) // every 4th pixel is enough
                 {
                     var a = px[i + 3] / 255.0;
                     if (a < 0.2) continue;
@@ -120,7 +120,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Ersatz für "Prevent Sleep": verhindert Standby/Bildschirm-Aus, solange ein Spiel oder eine App läuft.</summary>
+    /// <summary>Replacement for "Prevent Sleep": prevents standby/screen-off while a game or an app is running.</summary>
     internal class SleepGuard : IDisposable
     {
         private readonly System.Threading.Thread thread;
@@ -130,7 +130,7 @@ namespace ConsoleHub
 
         public SleepGuard()
         {
-            // SetThreadExecutionState gilt pro Thread -> eigener, dauerhaft laufender Thread
+            // SetThreadExecutionState applies per thread -> own, permanently running thread
             thread = new System.Threading.Thread(() =>
             {
                 while (!stop)

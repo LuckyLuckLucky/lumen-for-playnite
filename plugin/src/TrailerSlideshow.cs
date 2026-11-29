@@ -11,9 +11,9 @@ using System.Text;
 namespace ConsoleHub
 {
     /// <summary>
-    /// Garantierter Trailer für jedes Spiel ohne Video: ein kurzer, stummer Clip (ca. 12–16 s, 854x480, meist unter 1 MB)
-    /// aus Gameplay-Screenshot, Titelbild (libretro) sowie Cover und Hintergrund – mit langsamem Zoom und Überblendungen.
-    /// Echte Trailer (Steam/YouTube) haben Vorrang; ein Bilder-Clip wird ersetzt, sobald ein echter gefunden wird.
+    /// Guaranteed trailer for every game without video: a short, silent clip (approx. 12–16 s, 854x480, mostly under 1 MB)
+    /// from gameplay screenshot, title image (libretro) as well as cover and background - with slow zoom and cross-fades.
+    /// Real trailers (Steam/YouTube) take precedence; an image clip is replaced as soon as a real one is found.
     /// </summary>
     internal class TrailerSlideshow
     {
@@ -21,7 +21,7 @@ namespace ConsoleHub
         public TrailerSlideshow(IPlayniteAPI api, Reporter rep, CoverFinder covers, string dataDir)
         { this.api = api; this.rep = rep; this.covers = covers; listFile = Path.Combine(dataDir, "trailer-bilderclip.txt"); }
 
-        /// <summary>Spiele, deren Trailer nur ein Bilder-Clip ist (für spätere echte Trailer).</summary>
+        /// <summary>Games whose trailer is only an image clip (for later real trailers).</summary>
         public static HashSet<string> Generated(string dataDir)
         {
             var f = Path.Combine(dataDir, "trailer-bilderclip.txt");
@@ -50,7 +50,7 @@ namespace ConsoleHub
             try
             {
                 var imgs = new List<string>();
-                // Reihenfolge: Titelbild, Gameplay, Cover, Hintergrund (was es gibt)
+                // order: title image, gameplay, cover, background (whatever exists)
                 if (CoverFinder.SystemOf(g) != null)
                 {
                     var t = covers.DownloadTo(g, "Named_Titles", Path.Combine(tmp, "1.png")); if (t != null) imgs.Add(t);
@@ -71,7 +71,7 @@ namespace ConsoleHub
                 var f = new StringBuilder();
                 for (int i = 0; i < imgs.Count; i++)
                 {
-                    // klein (Pixel-Art) -> scharf hochskalieren; einpassen, Rand dunkel; langsamer Zoom (abwechselnd rein/raus)
+                    // small (pixel art) -> scale up sharply; fit, dark border; slow zoom (alternating in/out)
                     var zoom = i % 2 == 0 ? "1+0.0012*on" : "1.11-0.0012*on";
                     f.Append($"[{i}:v]scale=854:480:force_original_aspect_ratio=decrease:flags=neighbor,pad=854:480:(ow-iw)/2:(oh-ih)/2:color=0x0b0b10,setsar=1,format=yuv420p," +
                              $"zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={(int)(per * fps)}:s=854x480:fps={fps}[v{i}];");

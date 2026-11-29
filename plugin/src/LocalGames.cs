@@ -11,13 +11,13 @@ namespace ConsoleHub
 {
     public class LocalGamesConfig
     {
-        /// <summary>Ordner, in denen jeder Unterordner ein Spiel ist.</summary>
+        /// <summary>Folders in which each subfolder is a game.</summary>
         public List<string> Roots { get; set; } = new List<string>();
-        /// <summary>Unterordner, die nie als Spiel gelten (z. B. Emulations-Ordner).</summary>
+        /// <summary>Subfolders that never count as a game (e.g. emulation folders).</summary>
         public List<string> ExcludedDirectories { get; set; } = new List<string>();
-        /// <summary>Programme, die nie importiert werden sollen (vollständiger Pfad).</summary>
+        /// <summary>Programs that must never be imported (full path).</summary>
         public List<string> BlockedExecutables { get; set; } = new List<string>();
-        /// <summary>Sammelordner: Spiele-Ordner, die lose in "CollectFrom" liegen, werden automatisch hierher verschoben.</summary>
+        /// <summary>Collection folder: game folders lying loose in "CollectFrom" are moved here automatically.</summary>
         public string CollectInto { get; set; }
         public string CollectFrom { get; set; }
         /// <summary>P1: games outside the game folders (Xbox app, launchers in AppData) that the library audit adds/repairs when Check exists.</summary>
@@ -34,10 +34,10 @@ namespace ConsoleHub
     }
 
     /// <summary>
-    /// Ersatz für "AutoImport": erkennt PC-Spiele in Spiele-Ordnern automatisch und ohne Rückfrage.
-    ///  - je Unterordner ein Spiel, Hauptprogramm wird per Bewertung gewählt (Name, Ort, Größe; Hilfsprogramme ausgeschlossen)
-    ///  - Name aus dem Ordnernamen (Versionen, Trennzeichen und gemeinsame Ordner-Endungen entfernt)
-    ///  - fehlt der Ordner später, wird das Spiel als "nicht installiert" markiert (gilt für alle lokalen PC-Spiele)
+    /// Replacement for "AutoImport": detects PC games in game folders automatically and without asking.
+    ///  - one game per subfolder, main program chosen by scoring (name, location, size; helper programs excluded)
+    ///  - name from the folder name (versions, separators and common folder suffixes removed)
+    ///  - if the folder is missing later, the game is marked "not installed" (applies to all local PC games)
     /// </summary>
     internal class LocalGames : IDisposable
     {
@@ -72,19 +72,19 @@ namespace ConsoleHub
             }
             Enabled = true;
             timer.Change(5000, Timeout.Infinite);
-            // Installationsstatus regelmäßig prüfen (gelöschte/neu kopierte Spiele, auch ohne Ordner-Ereignis)
+            // check the install state regularly (deleted/newly copied games, even without a folder event)
             periodic.Change(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
         }
 
-        /// <summary>Erst nach Freigabe (Datei localgames-aktiv.txt) werden Änderungen vorgenommen.</summary>
+        /// <summary>Changes are only made after approval (file localgames-aktiv.txt).</summary>
         public bool Enabled { get; private set; }
 
-        // neue Ordner werden meist noch kopiert -> großzügig warten
+        // new folders are usually still being copied -> wait generously
         private void Queue() => timer.Change(90000, Timeout.Infinite);
 
         private bool dry;
 
-        /// <summary>dryRun = nur protokollieren, nichts ändern.</summary>
+        /// <summary>dryRun = only log, change nothing.</summary>
         public void Run(bool dryRun = false, bool force = false)
         {
             if (!dryRun && !Enabled && !force) return;
@@ -117,7 +117,7 @@ namespace ConsoleHub
                         if (Path.IsPathRooted(p)) known.Add(Path.GetDirectoryName(p).TrimEnd('\\') + "\\");
                     }
             }
-            // Spiele-Ordner selbst (z. B. "C:\Games\") sind kein Hinweis auf ein bekanntes Spiel
+            // game folders themselves (e.g. "C:\Games\") are no hint of a known game
             var rootKeys = cfg.Roots.Select(r => Path.GetFullPath(r).TrimEnd('\\') + "\\").ToList();
             known = known.Where(k => !rootKeys.Any(r => string.Equals(r, k, StringComparison.OrdinalIgnoreCase)) && k.Length > 4).ToList();
             var pc = db.Platforms.FirstOrDefault(p => p.SpecificationId == "pc_windows");
@@ -133,22 +133,22 @@ namespace ConsoleHub
                 foreach (var dir in dirs)
                 {
                     var key = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
-                    // bereits bekannt: irgendein Spiel liegt in diesem Ordner (oder der Ordner in einem Spiel)
+                    // already known: some game lies in this folder (or the folder lies in a game)
                     if (known.Any(k => k.StartsWith(key, StringComparison.OrdinalIgnoreCase) || key.StartsWith(k, StringComparison.OrdinalIgnoreCase))) continue;
                     if (!IsStable(dir)) continue;
                     var exe = BestExe(dir);
                     if (exe == null) continue;
                     var name = CleanName(Path.GetFileName(dir), suffixes);
-                    // gleiches Spiel schon installiert vorhanden (z. B. über Steam-Verknüpfung) -> kein Duplikat
+                    // same game already installed (e.g. via Steam shortcut) -> no duplicate
                     var norm = Norm(name);
                     var existing = db.Games.FirstOrDefault(x => x.IsInstalled && Norm(x.Name) == norm);
                     if (existing != null)
                     {
-                        // startet nur über eine Steam-Verknüpfung (früherer Non-Steam-Sync)? -> echte Spieldatei als Startbefehl
+                        // starts only via a Steam shortcut (former non-Steam sync)? -> real game file as launch command
                         if (AdoptShortcut(existing, dir, exe)) known.Add(key);
                         continue;
                     }
-                    // alter, nicht installierter Eintrag desselben Spiels -> umziehen statt neu anlegen (Statistik bleibt)
+                    // old, not installed entry of the same game -> move it instead of creating a new one (stats are kept)
                     if (TryAdoptTwin(norm, dir)) { known.Add(key); continue; }
                     var meta = new GameMetadata
                     {
@@ -169,9 +169,9 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Eintrag startet nur über "steam://rungameid/..." (Verknüpfung des abgeschalteten Non-Steam-Syncs), die Spieldatei liegt aber
-        /// in einem Spiele-Ordner -> direkten Startbefehl ergänzen und als Haupt-Aktion setzen. Die Steam-Aktion bleibt als Zusatz erhalten,
-        /// Spielzeit, Cover usw. bleiben unverändert.
+        /// Entry starts only via "steam://rungameid/..." (shortcut of the disabled non-Steam sync), but the game file lies
+        /// in a game folder -> add a direct launch command and set it as the main action. The Steam action stays as an extra,
+        /// play time, cover etc. stay unchanged.
         /// </summary>
         private bool AdoptShortcut(Game g, string dir, string exe)
         {
@@ -191,15 +191,15 @@ namespace ConsoleHub
         }
 
         /// <summary>
-        /// Eigener Durchgang: Spiele, die nur über eine Steam-Verknüpfung starten (früherer Non-Steam-Sync), mit ihrem Ordner
-        /// in einem Spiele-Ordner verbinden (Namensvergleich wie beim Import).
+        /// Separate pass: games that start only via a Steam shortcut (former non-Steam sync), link them with their folder
+        /// in a game folder (name comparison as in the import).
         /// </summary>
         private static bool IsSteamUrl(GameAction a) => (a.Path ?? "").StartsWith("steam://", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Eigener Durchgang: Spiele, die nur über eine Steam-Verknüpfung starten (früherer Non-Steam-Sync vom anderen PC), mit ihrem
-        /// Ordner verbinden. Gesucht wird in den Spiele-Ordnern bis zur 2. Ebene (z. B. "Portal Collection\Portal 2"):
-        /// erst exakte Namen, dann Ordner, deren Namensteile vollständig im Spielnamen vorkommen.
+        /// Separate pass: games that start only via a Steam shortcut (former non-Steam sync from the other PC), link them with their
+        /// folder. Searched in the game folders down to the 2nd level (e.g. "Portal Collection\Portal 2"):
+        /// first exact names, then folders whose name parts all occur in the game name.
         /// </summary>
         private void AdoptShortcuts()
         {
@@ -218,7 +218,7 @@ namespace ConsoleHub
                 }
             }
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            // 1. exakte Namen
+            // 1. exact names
             foreach (var g in candidates.ToList())
             {
                 var f = folders.FirstOrDefault(x => !used.Contains(x.dir) && Norm(x.name) == Norm(g.Name));
@@ -226,7 +226,7 @@ namespace ConsoleHub
                 var exe = BestExe(f.dir);
                 if (exe != null && AdoptShortcut(g, f.dir, exe)) { candidates.Remove(g); used.Add(f.dir); }
             }
-            // 2. Namensteile des Ordners stecken vollständig im Spielnamen (mind. 2 Teile), bester Treffer zuerst
+            // 2. name parts of the folder are all contained in the game name (at least 2 parts), best match first
             foreach (var g in candidates.ToList())
             {
                 var gt = Tokens(g.Name);
@@ -245,14 +245,14 @@ namespace ConsoleHub
             cfg.ExcludedDirectories.Any(x => string.Equals(Path.GetFullPath(d).TrimEnd('\\'), Path.GetFullPath(x).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) ||
             cfg.Roots.Any(r => string.Equals(Path.GetFullPath(d).TrimEnd('\\'), Path.GetFullPath(r).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
 
-        // ---------------- Sammelordner ----------------
+        // ---------------- Collection folders ----------------
         /// <summary>
-        /// Spiele-Ordner (mit Programmdatei), die lose in "CollectFrom" (z. B. C:\Games) liegen, nach "CollectInto"
-        /// (z. B. C:\Games\PC Spiele) verschieben. Gleiches Laufwerk = sofort. Danach passt Relocate() die Pfade an.
+        /// Game folders (with a program file) lying loose in "CollectFrom" (e.g. C:\Games) -> move to "CollectInto"
+        /// (e.g. C:\Games\PC Spiele). Same drive = instant. Afterwards Relocate() adjusts the paths.
         /// </summary>
         private readonly HashSet<string> collectHinted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>3.2: Ordner werden nur noch auf ausdrückliche Anforderung verschoben (URI localscan, Testmodus); sonst nur ein Hinweis im Protokoll.</summary>
+        /// <summary>3.2: folders are only moved on explicit request (URI localscan, test mode); otherwise just a note in the log.</summary>
         private void Collect(bool move)
         {
             if (string.IsNullOrEmpty(cfg.CollectInto) || string.IsNullOrEmpty(cfg.CollectFrom) || !Directory.Exists(cfg.CollectFrom)) return;
@@ -279,7 +279,7 @@ namespace ConsoleHub
             }
         }
 
-        // ---------------- Zwillinge / eigene Importe ----------------
+        // ---------------- Twins / own imports ----------------
         private string TrackFile => Path.Combine(rep.DataDir, "localgames-importiert.txt");
 
         private void Track(Guid id, string name)
@@ -299,7 +299,7 @@ namespace ConsoleHub
             return d;
         }
 
-        /// <summary>Nicht installierten Eintrag gleichen Namens auf den neuen Ordner umziehen, wenn dort dieselbe EXE liegt.</summary>
+        /// <summary>Move a not installed entry of the same name to the new folder when the same EXE lies there.</summary>
         private bool TryAdoptTwin(string norm, string dir, Game replaces = null)
         {
             var db = api.Database;
@@ -314,7 +314,7 @@ namespace ConsoleHub
                 if (dry) { rep.Line($"[Dry run] would take over old entry: {twin.Name} -> {found}"); return true; }
                 if (replaces != null)
                 {
-                    // 4.0 (A9): neuer Eintrag existiert schon -> nicht selbst entfernen, sondern im Duplikat-Dialog fragen
+                    // 4.0 (A9): new entry already exists -> don't remove it ourselves, ask in the duplicate dialog instead
                     Guid tid = twin.Id, rid = replaces.Id; var f = found;
                     Duplicates.Current?.SuggestMerge(twin, replaces, L.T("same program file ") + exeName, () => AdoptTwinNow(tid, rid, f));
                     return true;
@@ -329,7 +329,7 @@ namespace ConsoleHub
             return false;
         }
 
-        /// <summary>Nach Rückfrage: alter Eintrag übernimmt die gefundene EXE, der doppelte Neu-Eintrag wird entfernt.</summary>
+        /// <summary>After asking: the old entry takes over the found EXE, the duplicate new entry is removed.</summary>
         private bool AdoptTwinNow(Guid twinId, Guid replacesId, string found)
         {
             var db = api.Database;
@@ -345,7 +345,7 @@ namespace ConsoleHub
             return true;
         }
 
-        /// <summary>Eigene Importe nachbessern: Zwilling übernehmen bzw. Namen nach verbesserten Regeln korrigieren.</summary>
+        /// <summary>Improve own imports: adopt the twin or correct names by the improved rules.</summary>
         private readonly HashSet<Guid> dupeLogged = new HashSet<Guid>();
 
         private void FixOwnImports()
@@ -356,8 +356,8 @@ namespace ConsoleHub
                 var g = db.Games[kv.Key];
                 if (g == null || string.IsNullOrEmpty(g.InstallDirectory)) continue;
                 if (TryAdoptTwin(Norm(g.Name), g.InstallDirectory, g)) continue;
-                // eigener Import ohne Spielzeit, aber derselbe Titel ist schon als anderer Eintrag installiert ->
-                // 4.0 (A9): nicht mehr selbst entfernen; die Duplikat-Prüfung fragt (gleiche Konsole) bzw. blendet zusammen
+                // own import without play time, but the same title is already installed as another entry ->
+                // 4.0 (A9): no longer removed by itself; the duplicate check asks (same console) or merges them
                 var tracked = Tracked();
                 var dupe = db.Games.FirstOrDefault(x => x.Id != g.Id && x.IsInstalled && !tracked.ContainsKey(x.Id) && Norm(x.Name) == Norm(g.Name));
                 if (dupe != null && g.Playtime == 0 && !dry)
@@ -365,7 +365,7 @@ namespace ConsoleHub
                     if (dupeLogged.Add(g.Id)) rep.Line($"Duplicate import (nothing removed, question in the duplicate dialog): '{g.Name}' (exists as '{dupe.Name}')");
                     continue;
                 }
-                if (g.Name != kv.Value) continue; // vom Nutzer umbenannt -> nicht anfassen
+                if (g.Name != kv.Value) continue; // renamed by the user -> don't touch
                 var root = cfg.Roots.Select(r => Path.GetFullPath(r).TrimEnd('\\')).Where(r => g.InstallDirectory.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Length).FirstOrDefault();
                 if (root == null) continue;
                 var siblings = Directory.Exists(root) ? Directory.GetDirectories(root).Select(Path.GetFileName).ToList() : new List<string>();
@@ -379,7 +379,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Ordner wurde in den letzten 60 s nicht mehr verändert (Kopiervorgang abgeschlossen).</summary>
+        /// <summary>Folder has not changed in the last 60 s (copy finished).</summary>
         private static bool IsStable(string dir)
         {
             try
@@ -424,7 +424,7 @@ namespace ConsoleHub
         private static HashSet<string> Tokens(string s) =>
             new HashSet<string>(Regex.Split(s.ToLowerInvariant(), @"[^a-z0-9]+").Where(x => x.Length > 1 && !Version.IsMatch(x)));
 
-        /// <summary>Endungen, die viele Ordner gemeinsam haben (z. B. Quellenangaben) – werden aus dem Namen entfernt.</summary>
+        /// <summary>Suffixes many folders share (e.g. source tags) - removed from the name.</summary>
         private static List<string> CommonSuffixes(List<string> names)
         {
             var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -437,7 +437,7 @@ namespace ConsoleHub
                     counts[suf] = counts.TryGetValue(suf, out var c) ? c + 1 : 1;
                 }
             }
-            // bekannte Quellen-Endungen gelten immer (auch wenn nur noch wenige Ordner sie tragen)
+            // known source suffixes always apply (even if only a few folders still carry them)
             foreach (var k in new[] { "AnkerGames", "SteamRIP.com", "SteamRIP", "axekin.com", "FitGirl", "Repack", "GOG" }) counts[k] = 99;
             return counts.Where(kv => kv.Value >= 3 && !Regex.IsMatch(kv.Key, @"^\d+$")).Select(kv => kv.Key).OrderByDescending(s => s.Length).ToList();
         }
@@ -445,7 +445,7 @@ namespace ConsoleHub
         internal static string CleanName(string folder, List<string> suffixes)
         {
             var n = Regex.Replace(folder, @"\s*[\(\[][^\)\]]*[\)\]]", "");
-            // Plattform-Angaben wie "win32-x86_64" vor dem Zerlegen entfernen
+            // remove platform tags like "win32-x86_64" before splitting
             n = Regex.Replace(n, @"(?i)[-_ .]*(x86[-_]64|amd64|win(32|64)|x64|x86)(?=[-_ .]|$)", " ");
             var parts = Regex.Split(n, @"[-_ ]+").Where(p => p.Length > 0).ToList();
             foreach (var suf in suffixes)
@@ -461,10 +461,10 @@ namespace ConsoleHub
             return name.Length == 0 ? folder : name;
         }
 
-        // ---------------- Umzüge erkennen ----------------
+        // ---------------- Detecting moves ----------------
         /// <summary>
-        /// Spiel fehlt am gespeicherten Ort, liegt aber mit gleicher Ordnerstruktur in einem anderen Spiele-Ordner
-        /// (z. B. von "C:\Games\PC Spiele\X" nach "C:\Games\X" verschoben) -> Pfade anpassen, Statistik bleibt.
+        /// Game missing at the stored location, but lies in another game folder with the same folder structure
+        /// (e.g. moved from "C:\Games\PC Spiele\X" to "C:\Games\X") -> adjust paths, stats are kept.
         /// </summary>
         private void Relocate()
         {
@@ -478,7 +478,7 @@ namespace ConsoleHub
                 var act = g.GameActions.Where(a => a.Type == GameActionType.File && !IsSteamUrl(a) && !string.IsNullOrEmpty(a.Path)).OrderByDescending(a => a.IsPlayAction).First();
                 var path = Expand(g, act.Path);
                 if (!Path.IsPathRooted(path) || File.Exists(path)) continue;
-                // längsten passenden Spiele-Ordner als Basis nehmen
+                // take the longest matching game folder as base
                 var from = roots.Where(r => path.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Length).FirstOrDefault();
                 if (from == null) continue;
                 var rel = path.Substring(from.Length + 1);
@@ -503,16 +503,16 @@ namespace ConsoleHub
             if (changed.Count > 0) using (db.BufferedUpdate()) foreach (var g in changed) db.Games.Update(g);
         }
 
-        // ---------------- Installationsstatus ----------------
+        // ---------------- Install state ----------------
         private static readonly Guid SteamPlugin = Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab");
 
         /// <summary>
-        /// Prüft für jedes Spiel, ob es wirklich startbar ist, und setzt "installiert" entsprechend:
-        ///  - Programmdatei vorhanden (eigene/lokale Spiele)
-        ///  - steam://rungameid/&lt;Verknüpfung&gt;: nur wenn die Verknüpfung in diesem Steam existiert und ihr Programm vorhanden ist
-        ///  - steam://rungameid/&lt;AppId&gt; und Spiele der Steam-Bibliothek: nur wenn Steam das Spiel installiert hat (appmanifest)
-        ///  - Xbox-Apps (shell:AppsFolder): Installationsordner vorhanden
-        /// Emulator-Spiele prüft die Bibliothekspflege (ROM-Datei), Apps werden nicht angefasst.
+        /// Checks for every game whether it is really startable and sets "installed" accordingly:
+        ///  - program file present (own/local games)
+        ///  - steam://rungameid/&lt;shortcut&gt;: only if the shortcut exists in this Steam and its program is present
+        ///  - steam://rungameid/&lt;AppId&gt; and Steam library games: only if Steam has the game installed (appmanifest)
+        ///  - Xbox apps (shell:AppsFolder): install folder present
+        /// Emulator games are checked by the library maintenance (ROM file), apps are not touched.
         /// </summary>
         public void Sweep()
         {
@@ -530,7 +530,7 @@ namespace ConsoleHub
                 }
                 else if (g.PluginId == Guid.Empty || IsSimpleLibrary(g.PluginId))
                 {
-                    if (Recompilations.Is(g)) continue; // Status setzt der Quiver-Import (nur Installer = nicht eingerichtet)
+                    if (Recompilations.Is(g)) continue; // status is set by the Quiver import (installer only = not set up)
                     if (g.GameActions == null || g.GameActions.Count == 0) continue;
                     if (g.GameActions.Any(a => a.Type == GameActionType.Emulator)) continue;
                     var results = g.GameActions.Select(a => Startable(g, a, steam)).Where(r => r.HasValue).ToList();
@@ -546,7 +546,7 @@ namespace ConsoleHub
             if (changed.Count > 0) using (db.BufferedUpdate()) foreach (var g in changed) db.Games.Update(g);
         }
 
-        /// <summary>true/false = startbar/nicht startbar, null = nicht prüfbar.</summary>
+        /// <summary>true/false = startable/not startable, null = cannot be checked.</summary>
         private bool? Startable(Game g, GameAction a, SteamInfo steam)
         {
             var p = a.Path ?? "";
@@ -554,7 +554,7 @@ namespace ConsoleHub
             {
                 var m = Regex.Match(p, @"rungameid/(\d+)|run/(\d+)", RegexOptions.IgnoreCase);
                 if (!m.Success || !ulong.TryParse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value, out var id)) return null;
-                if (id >> 32 != 0) return steam.Shortcuts.Contains((uint)(id >> 32)); // Non-Steam-Verknüpfung
+                if (id >> 32 != 0) return steam.Shortcuts.Contains((uint)(id >> 32)); // Non-Steam shortcut
                 return steam.Installed.ContainsKey(id.ToString());
             }
             if (a.Type == GameActionType.URL) return null;
@@ -566,7 +566,7 @@ namespace ConsoleHub
             return File.Exists(path);
         }
 
-        /// <summary>Steam auf diesem PC: installierte AppIds (appmanifest) und gültige Non-Steam-Verknüpfungen (shortcuts.vdf).</summary>
+        /// <summary>Steam on this PC: installed AppIds (appmanifest) and valid non-Steam shortcuts (shortcuts.vdf).</summary>
         private class SteamInfo
         {
             public Dictionary<string, string> Installed = new Dictionary<string, string>();
@@ -619,7 +619,7 @@ namespace ConsoleHub
         private bool IsSimpleLibrary(Guid pluginId)
         {
             var p = api.Addons.Plugins.FirstOrDefault(x => x.Id == pluginId);
-            if (p == null) return true; // deaktiviertes Import-Plugin (z. B. AutoImport) -> wir übernehmen
+            if (p == null) return true; // disabled import plugin (e.g. AutoImport) -> we take over
             var n = p.GetType().Name;
             return n.IndexOf("AutoImport", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("LocalLibrary", StringComparison.OrdinalIgnoreCase) >= 0;
         }

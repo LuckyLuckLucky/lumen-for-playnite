@@ -18,20 +18,20 @@ namespace ConsoleHub
     internal class AppDef
     {
         public string Id, Name, Url, Icon, Description; public PadMode Mode; public bool AppWindow; public string Profile;
-        public string Exe, ExeArgs;   // installiertes Programm statt Web-App
-        public bool Detached;         // Programm übergibt an eine laufende Instanz (z. B. Steam) -> nicht überwachen
+        public string Exe, ExeArgs;   // installed program instead of a web app
+        public bool Detached;         // program hands over to a running instance (e.g. Steam) -> do not monitor
         public bool Available => Exe == null || File.Exists(Environment.ExpandEnvironmentVariables(Exe));
         public Color C1, C2;
     }
 
     /// <summary>
-    /// Apps im Konsolen-Look: Browser, YouTube (TV-Oberfläche), Twitch, Discord.
-    /// Edge läuft mit eigenem Profil (Anmeldungen bleiben erhalten, getrennt vom normalen Edge).
+    /// Apps in console look: browser, YouTube (TV interface), Twitch, Discord.
+    /// Edge runs with its own profile (logins are kept, separate from the normal Edge).
     /// </summary>
     internal class Apps
     {
         public const string GameIdPrefix = "consolehub-app-";
-        // YouTube liefert die controllerfreundliche TV-Oberfläche nur an Fernseher-Browser
+        // YouTube serves the controller-friendly TV interface only to TV browsers
         private const string TvUserAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.5 TV Safari/537.36";
 
         public static readonly List<AppDef> All = new List<AppDef>
@@ -48,7 +48,7 @@ namespace ConsoleHub
             new AppDef { Id = "discord", Name = "Discord", Icon = "\uE8BD", Mode = PadMode.Mouse,
                          Description = L.T("Open Discord. In the quick menu (hold View + Menu) you can toggle microphone and sound at any time."),
                          C1 = Color.FromRgb(0x58, 0x65, 0xF2), C2 = Color.FromRgb(0x30, 0x37, 0x9C) },
-            // ---- Web-Apps (eigenes Edge-Profil, App-Fenster, Controller = Maus) ----
+            // ---- Web apps (own Edge profile, app window, controller = mouse) ----
             new AppDef { Id = "x", Name = "X", Url = "https://x.com", Icon = "\uE8F2", Mode = PadMode.Mouse, AppWindow = true, Profile = "Edge",
                          Description = L.T("X (Twitter) in fullscreen – the controller moves the pointer, Y = keyboard."),
                          C1 = Color.FromRgb(0x24, 0x26, 0x2E), C2 = Color.FromRgb(0x05, 0x05, 0x08) },
@@ -67,7 +67,7 @@ namespace ConsoleHub
             new AppDef { Id = "prime", Name = "Prime Video", Url = "https://www.primevideo.com", Icon = "\uE8B2", Mode = PadMode.Mouse, AppWindow = true, Profile = "Edge",
                          Description = L.T("Prime Video in fullscreen – the controller moves the pointer."),
                          C1 = Color.FromRgb(0x00, 0xA8, 0xE1), C2 = Color.FromRgb(0x0F, 0x17, 0x2A) },
-            // ---- installierte Programme ----
+            // ---- installed programs ----
             new AppDef { Id = "steambp", Name = "Steam Big Picture", Exe = @"C:\Program Files (x86)\Steam\steam.exe", ExeArgs = "steam://open/bigpicture", Detached = true,
                          Icon = "\uE7FC", Mode = PadMode.None, Description = L.T("Steam in controller mode (Big Picture) – store, friends, Steam games."),
                          C1 = Color.FromRgb(0x1B, 0x28, 0x38), C2 = Color.FromRgb(0x2A, 0x47, 0x5E) },
@@ -105,7 +105,7 @@ namespace ConsoleHub
 
         private string ProfileDir(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ConsoleHub", name);
 
-        // ---------------- Einträge in Playnite ----------------
+        // ---------------- Entries in Playnite ----------------
         private const string TileStyle = "[lumen-kachel-3.1]";
 
         public void EnsureEntries()
@@ -123,7 +123,7 @@ namespace ConsoleHub
                     var styled = Store.Load<List<string>>("app-kacheln.json");
                     if (!styled.Contains(TileStyle + a.Id))
                     {
-                        // 3.1: Kacheln im neuen Lumen-Stil neu zeichnen
+                        // 3.1: redraw tiles in the new Lumen style
                         var c1 = RenderTile(a, 600, 900, true); var b1 = RenderTile(a, 1920, 1080, false);
                         if (c1 != null) g.CoverImage = db.AddFile(c1, g.Id);
                         if (b1 != null) g.BackgroundImage = db.AddFile(b1, g.Id);
@@ -148,7 +148,7 @@ namespace ConsoleHub
             }
         }
 
-        /// <summary>Erzeugt ein Kachel-/Hintergrundbild im Lumen-Stil (Verlauf + Symbol + Name).</summary>
+        /// <summary>Creates a tile/background image in Lumen style (gradient + symbol + name).</summary>
         private string RenderTile(AppDef a, int w, int h, bool cover)
         {
             try
@@ -156,7 +156,7 @@ namespace ConsoleHub
                 string path = null;
                 api.MainView.UIDispatcher.Invoke(() =>
                 {
-                    // Lumen-Stil: dunkles Glas wie alle Hub-Flächen, Markenfarbe nur als weiches Licht und am Symbol
+                    // Lumen style: dark glass like all hub surfaces, brand colour only as soft light and on the symbol
                     var g = new Grid { Width = w, Height = h };
                     g.Background = new LinearGradientBrush(Color.FromRgb(0x17, 0x1A, 0x24), Color.FromRgb(0x0A, 0x0B, 0x10), 90);
                     var glow = new System.Windows.Shapes.Ellipse { Width = w * 1.3, Height = w * 1.3, Fill = new RadialGradientBrush(Color.FromArgb(0x48, a.C1.R, a.C1.G, a.C1.B), Color.FromArgb(0, a.C1.R, a.C1.G, a.C1.B)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-w, -h * 0.25, -w, 0) };
@@ -180,13 +180,13 @@ namespace ConsoleHub
             catch (Exception e) { rep.Line("Tile for " + a.Name + " failed: " + e.Message); return null; }
         }
 
-        // ---------------- Starten ----------------
+        // ---------------- Launch ----------------
         /// <summary>P2: app picked in the setup (HubSettings.ChosenApps; null = every app).</summary>
         public static bool Chosen(string id) => HubSettings.Current.ChosenApps == null || HubSettings.Current.ChosenApps.Contains(id);
         public static bool IsChosen(Game g) { var d = ForGame(g); return d == null || Chosen(d.Id); }
         public static AppDef ForGame(Game g) => g?.GameId != null && g.GameId.StartsWith(GameIdPrefix) ? All.FirstOrDefault(a => GameIdPrefix + a.Id == g.GameId) : null;
 
-        /// <summary>Startet eine App und liefert den Prozess, den Playnite überwacht.</summary>
+        /// <summary>Starts an app and returns the process Playnite monitors.</summary>
         public Process Launch(AppDef a)
         {
             Process p;
@@ -195,7 +195,7 @@ namespace ConsoleHub
                 var exe = Environment.ExpandEnvironmentVariables(a.Exe);
                 var started = Process.Start(new ProcessStartInfo(exe, a.ExeArgs ?? "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
                 rep.Line($"App started: {a.Name}");
-                if (a.Detached) return null; // übergibt an laufende Instanz -> Playnite nicht blockieren
+                if (a.Detached) return null; // hands over to a running instance -> do not block Playnite
                 p = started;
             }
             else if (a.Id == "discord")
@@ -241,7 +241,7 @@ namespace ConsoleHub
             {
                 var name = Process.GetProcessById(pid).ProcessName;
                 if (name.Equals("Discord", StringComparison.OrdinalIgnoreCase)) return PadMode.Mouse;
-                // Edge-Fenster gehören evtl. einem anderen Prozess derselben Sitzung
+                // Edge windows may belong to another process of the same session
                 if (name.Equals("msedge", StringComparison.OrdinalIgnoreCase) && SessionPids.Count > 0)
                     lock (SessionPids) return PidModes.Values.LastOrDefault();
             }
@@ -251,7 +251,7 @@ namespace ConsoleHub
 
         public bool Active { get { lock (SessionPids) { SessionPids.RemoveWhere(id => { try { return Process.GetProcessById(id).HasExited; } catch { return true; } }); return SessionPids.Count > 0; } } }
 
-        /// <summary>Beendet alle Edge-Instanzen mit Konsolen-Profil (nicht den normalen Edge).</summary>
+        /// <summary>Quits all Edge instances with the console profile (not the normal Edge).</summary>
         public void CloseBrowserSessions()
         {
             try
@@ -271,7 +271,7 @@ namespace ConsoleHub
         }
     }
 
-    /// <summary>Startsteuerung für App-Einträge: Playnite sieht Start/Ende und kehrt danach automatisch zurück.</summary>
+    /// <summary>Launch control for app entries: Playnite sees start/end and returns automatically afterwards.</summary>
     internal class AppPlayController : PlayController
     {
         private readonly Apps apps; private readonly AppDef def;
@@ -297,7 +297,7 @@ namespace ConsoleHub
             {
                 if (def.Id == "discord")
                 {
-                    // Discord läuft im Infobereich weiter -> "beendet", sobald kein sichtbares Fenster mehr da ist
+                    // Discord keeps running in the tray -> "ended" as soon as no visible window is left
                     System.Threading.Thread.Sleep(4000);
                     int hidden = 0;
                     while (hidden < 2)
