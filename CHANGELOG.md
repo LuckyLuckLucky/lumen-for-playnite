@@ -1,10 +1,11 @@
 # Changelog
 
-## 1.2.0 – in the repository (release pending)
+## 1.2.0
 - More stable: fixes for rare crashes and hangs (broken 3D models, cut emulator downloads, offline game drives, long trailer encodes at exit).
 - Safer data: save backups never prune older versions after an incomplete backup, the keys file is kept when unreadable, library checks no longer mark a whole drive as "not installed".
 - Smoother: screensaver and touch keyboard no longer stutter the interface.
 - More translated: quick menu, list names and status texts follow the selected language.
+- In-game menu: leaving Settings, Status or another screen opened from it goes straight back to the game (before, Playnite's "game is running" screen could appear).
 
 ## 1.1.0
 - 12 UI languages: English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 (Settings → Language). Translations are plain json files in `plugin/` – corrections welcome.

@@ -197,6 +197,60 @@ namespace ConsoleHub
         public static string CommonFiles64 => Environment.GetEnvironmentVariable("CommonProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
         public static readonly int OwnPid = Process.GetCurrentProcess().Id;   // 1.2: one lookup instead of undisposed GetCurrentProcess() calls
 
+        // ---------------- Game window (1.2.1) ----------------
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct PROCESSENTRY32 { public uint dwSize, cntUsage, th32ProcessID; public IntPtr th32DefaultHeapID; public uint th32ModuleID, cntThreads, th32ParentProcessID; public int pcPriClassBase; public uint dwFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile; }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        delegate bool EnumWindowsProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);
+        [DllImport("user32.dll", EntryPoint = "IsWindowVisible")] public static extern bool IsVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int idx);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+
+        public static int WindowPid(IntPtr h) { GetWindowThreadProcessId(h, out var pid); return (int)pid; }
+
+        /// <summary>1.2.1: the largest visible top-level window of a process and its descendants (the game behind an emulator/launcher).
+        /// Toolhelp snapshot + EnumWindows: a few ms, safe on the UI thread (the WMI tree in GamePause takes up to 1 s).</summary>
+        public static IntPtr GameWindow(int rootPid)
+        {
+            if (rootPid <= 0 || rootPid == OwnPid) return IntPtr.Zero;
+            var tree = new HashSet<int> { rootPid };
+            var snap = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
+            if (snap != IntPtr.Zero && snap != new IntPtr(-1))
+            {
+                try
+                {
+                    var parent = new Dictionary<int, int>();
+                    var e = new PROCESSENTRY32 { dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32)) };
+                    if (Process32FirstW(snap, ref e)) do { parent[(int)e.th32ProcessID] = (int)e.th32ParentProcessID; } while (Process32NextW(snap, ref e));
+                    for (bool grew = true; grew && tree.Count < 256;)
+                    {
+                        grew = false;
+                        foreach (var kv in parent) if (kv.Key != kv.Value && !tree.Contains(kv.Key) && tree.Contains(kv.Value)) { tree.Add(kv.Key); grew = true; }
+                    }
+                }
+                finally { CloseHandle(snap); }
+            }
+            tree.Remove(OwnPid);
+            IntPtr best = IntPtr.Zero; long bestArea = -1;
+            EnumWindows((h, l) =>
+            {
+                if (!IsVisible(h) || GetWindow(h, 4 /* GW_OWNER */) != IntPtr.Zero) return true;
+                if ((GetWindowLong(h, -20 /* GWL_EXSTYLE */) & 0x80 /* WS_EX_TOOLWINDOW */) != 0) return true;
+                if (!tree.Contains(WindowPid(h))) return true;
+                GetWindowRect(h, out var r);
+                long area = (long)Math.Max(1, r.R - r.L) * Math.Max(1, r.B - r.T);   // minimized windows still count (smallest)
+                if (area > bestArea) { bestArea = area; best = h; }
+                return true;
+            }, IntPtr.Zero);
+            return best;
+        }
+
         /// <summary>1.2: runs on its own STA thread - the start wait (400 ms) and COM activation must not stall the gamepad poll loop.</summary>
         public static void ToggleTouchKeyboard()
         {

@@ -329,7 +329,9 @@ namespace ConsoleHub
                 if (gen != closeGen) return;
                 win.Hide();
                 closing = false;
-                if (restoreFocus && prevForeground != IntPtr.Zero) Native.ForceForeground(prevForeground);
+                // 1.2.1: with a game running always back to the game (prevForeground may be Playnite or a hub window -> "is running" screen)
+                var target = HubOverlay.GameRunning() ? HubOverlay.GameFocusTarget(prevForeground) : prevForeground;
+                if (restoreFocus && target != IntPtr.Zero) Native.ForceForeground(target);
             };
             root.BeginAnimation(UIElement.OpacityProperty, a);
             ((TranslateTransform)root.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(50, Tokens.MotionFast) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });

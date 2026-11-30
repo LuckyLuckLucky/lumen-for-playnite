@@ -626,7 +626,7 @@ namespace ConsoleHub
         internal static void RestoreFocus(bool? wasOwn = null)
         {
             if (!(wasOwn ?? OwnForeground())) return;   // user is in another program (e.g. task manager) -> bring nothing to the front
-            var target = GameRunning() ? prevForeground : IntPtr.Zero;   // without a game always Playnite (prevForeground can be stale)
+            var target = GameRunning() ? GameFocusTarget(prevForeground) : IntPtr.Zero;   // without a game always Playnite (prevForeground can be stale)
             var own = Handle;
             if (target == IntPtr.Zero || target == own || !IsWindowVisible(target))
             {
@@ -637,6 +637,21 @@ namespace ConsoleHub
             AfterFocusRestored?.Invoke();
         }
         internal static Action AfterFocusRestored;
+
+        /// <summary>1.2.1: window of the running game (set by the plugin core).</summary>
+        internal static Func<IntPtr> GameWindow = () => IntPtr.Zero;
+
+        /// <summary>1.2.1: where focus goes back to while a game runs. The remembered window only if it is a visible window of another
+        /// program (e.g. the game itself); a Lumen/Playnite window (quick menu opened Settings, Playnite was in front) means the game window -
+        /// otherwise Playnite comes to the front with its "game is running - Close" screen.</summary>
+        internal static IntPtr GameFocusTarget(IntPtr remembered)
+        {
+            if (remembered != IntPtr.Zero && Native.IsVisible(remembered) && Native.WindowPid(remembered) != Native.OwnPid) return remembered;
+            IntPtr g = IntPtr.Zero;
+            try { g = GameWindow(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Game window"); }
+            ConsoleHubPlugin.Log.Info("Focus back to the game window: " + (g == IntPtr.Zero ? "not found (Playnite)" : "found"));
+            return g;
+        }
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
 
         /// <summary>Watchdog: close a stuck (hidden but visible) window.</summary>

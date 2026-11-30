@@ -272,6 +272,7 @@ namespace ConsoleHub
                     UpdatePause();
                 };
                 HubOverlay.GameRunning = () => runningGames > 0;
+                HubOverlay.GameWindow = () => runningGames > 0 ? Native.GameWindow(runningPid) : IntPtr.Zero;   // 1.2.1
                 KeyboardNav.Blocked = () => runningGames > 0 || menu.IsOpen;   // 4.0 S3R/R1
                 KeyboardNav.Start();
                 HubOverlay.AfterFocusRestored = () => { if (runningGames == 0) ShelfControl.Current?.FocusSoon(); };
