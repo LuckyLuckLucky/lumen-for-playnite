@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -46,22 +47,31 @@ namespace ConsoleHub
         public const string WindowTitle = "Konsolen-Hub";   // 1.2: matched by Diagnostics/scripts - keep the value
         internal static CultureInfo De => L.Culture;   // 4.0 S5c / N8: dates/months follow the UI language
         // 4.0 (S2): palette from Tokens (= theme Constants.xaml; theme values win: accent, dim text, success, hairline)
-        internal static readonly Brush PanelBrush = Tokens.Gradient(Tokens.PanelTop, Tokens.PanelBottom, 90);
+        internal static Brush PanelBrush = Tokens.Gradient(Tokens.PanelTop, Tokens.PanelBottom, 90);   // 1.3-3: not readonly, RefreshPalette (high contrast)
         internal static readonly Brush TextBrush = Tokens.Brush(Tokens.Text);
-        internal static readonly Brush DimBrush = Tokens.Brush(Tokens.TextDim);
-        internal static readonly Brush GlassBrush = Tokens.Brush(Tokens.GlassSubtle);
-        internal static readonly Brush HairBrush = Tokens.Brush(Tokens.Hairline);
-        internal static readonly Brush AccentBrush = Tokens.Gradient(Tokens.Accent, Tokens.AccentAlt, 0);
+        internal static Brush DimBrush = Tokens.Brush(Tokens.TextDim);
+        internal static Brush GlassBrush = Tokens.Brush(Tokens.GlassSubtle);
+        internal static Brush HairBrush = Tokens.Brush(Tokens.Hairline);
+        internal static Brush AccentBrush = Tokens.Gradient(Tokens.Accent, Tokens.AccentAlt, 0);   // 1.4-5: RefreshPalette (accent colour)
         internal static readonly Brush WarnBrush = Tokens.Brush(Tokens.Warning);
         internal static readonly Brush GoodBrush = Tokens.Brush(Tokens.Success);
         internal static readonly Brush SelBrush = Tokens.Brush(Tokens.Selection);
         // 4.0 S3R/F2 (concept v2): focus = solid light pill, surfaces = sheets that fade out of the scene
         internal static readonly Brush PillBrush = Tokens.Brush(Tokens.Pill);
         internal static readonly Brush PillTextBrush = Tokens.Brush(Tokens.PillText);
-        internal static readonly Brush PillDimBrush = Tokens.Brush(Tokens.PillTextDim);
+        internal static Brush PillDimBrush = Tokens.Brush(Tokens.PillTextDim);
         internal static readonly Brush WarnOnPillBrush = Tokens.Brush(Tokens.WarningOnPill);
-        internal static readonly Brush ButtonIdleBrush = Tokens.Brush(Tokens.ButtonIdle);
-        private static readonly Brush AccentSolid = Tokens.Brush(Tokens.Accent);
+        internal static Brush ButtonIdleBrush = Tokens.Brush(Tokens.ButtonIdle);
+        /// <summary>1.3-3: rebuild the contrast-dependent brushes (Settings → High contrast); screens opened afterwards use them.</summary>
+        internal static void RefreshPalette()
+        {
+            PanelBrush = Tokens.Gradient(Tokens.PanelTop, Tokens.PanelBottom, 90);
+            DimBrush = Tokens.Brush(Tokens.TextDim); GlassBrush = Tokens.Brush(Tokens.GlassSubtle); HairBrush = Tokens.Brush(Tokens.Hairline);
+            PillDimBrush = Tokens.Brush(Tokens.PillTextDim); ButtonIdleBrush = Tokens.Brush(Tokens.ButtonIdle);
+            AccentBrush = Tokens.Gradient(Tokens.Accent, Tokens.AccentAlt, 0); AccentSolid = Tokens.Brush(Tokens.Accent);   // 1.4-5
+        }
+        private static Brush AccentSolid = Tokens.Brush(Tokens.Accent);
+        internal static Brush AccentRing => AccentSolid;
         private static readonly Brush BaseBrush = Tokens.Brush(Tokens.Base);
         private static readonly Brush SwitchOffBrush = Tokens.Brush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
         private static readonly Brush SwitchOffOnPillBrush = Tokens.Brush(Color.FromArgb(0x40, 0x10, 0x12, 0x1A));
@@ -163,7 +173,7 @@ namespace ConsoleHub
         private static ScrollViewer scroll;
         private static Action onClose;
         private static Func<PadButton, bool> custom;   // own handling (reader, Big Art) – true = handled
-        private static OverlayItem armed; private static DateTime armedUntil;
+        private static OverlayItem armed; private static DateTime armedUntil, armedAt;
         private static IntPtr prevForeground;
         private static DateTime openedAt;
 
@@ -173,6 +183,8 @@ namespace ConsoleHub
         /// <summary>Identifier for the next ShowContent (diagnostics only).</summary>
         internal static string Tag;
         private static string curTitle, curLayout;
+        internal static string CurrentTitle => curTitle;   // 1.3 (L-1): Status refreshes itself only while it is the open page
+        internal static int SelectedIndex => sel;
 
         /// <summary>State of the overlay for the focus diagnostics.</summary>
         internal static Dictionary<string, object> Describe()
@@ -211,7 +223,7 @@ namespace ConsoleHub
         private static SolidColorBrush dim; private static bool opaque;
 
         internal static TextBlock T(string s, double size, Brush fg, FontFamily f = null, FontWeight? w = null) =>
-            new TextBlock { Text = s ?? "", FontSize = size, Foreground = fg, FontFamily = f ?? Ui, FontWeight = w ?? FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
+            new TextBlock { Text = s ?? "", FontSize = Tokens.Font(size), Foreground = fg, FontFamily = f ?? Ui, FontWeight = w ?? FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };   // 1.3-1
 
         // ======================= Open =======================
 
@@ -356,6 +368,9 @@ namespace ConsoleHub
                 Open(root, closed);
                 catSel = -1; onRail = false;
                 SetCategory(startCat, startRow, false);
+                // 1.2.1 (owner): a fresh open starts on the category rail (▲▼ switch categories right away, ▶/Ⓐ into the rows);
+                // a reopen with a given row (e.g. after a language switch) keeps the focus on that row
+                if (select < 0) SetRail(true);
             });
         }
 
@@ -646,10 +661,13 @@ namespace ConsoleHub
         /// otherwise Playnite comes to the front with its "game is running - Close" screen.</summary>
         internal static IntPtr GameFocusTarget(IntPtr remembered)
         {
-            if (remembered != IntPtr.Zero && Native.IsVisible(remembered) && Native.WindowPid(remembered) != Native.OwnPid) return remembered;
+            // 1.3-11: the game's own window wins; the remembered window only if it belongs to the game's process (another program in front,
+            // e.g. an Explorer window, is not the game) or when the game window cannot be found
             IntPtr g = IntPtr.Zero;
             try { g = GameWindow(); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Game window"); }
-            ConsoleHubPlugin.Log.Info("Focus back to the game window: " + (g == IntPtr.Zero ? "not found (Playnite)" : "found"));
+            var rememberedOk = remembered != IntPtr.Zero && Native.IsVisible(remembered) && Native.WindowPid(remembered) != Native.OwnPid;
+            if (rememberedOk && (g == IntPtr.Zero || Native.WindowPid(remembered) == Native.WindowPid(g))) { if (g == IntPtr.Zero) ConsoleHubPlugin.Log.Info("Focus back to the remembered window (game window not found)"); return remembered; }
+            ConsoleHubPlugin.Log.Info("Focus back to the game window: " + (g == IntPtr.Zero ? "not found (Playnite)" : "found" + (Native.IsBorderless(g) ? " (borderless fullscreen)" : "")));
             return g;
         }
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
@@ -693,6 +711,7 @@ namespace ConsoleHub
                     var own0 = OwnForeground();
                     BlockPlaynite(false);
                     win.Hide(); win.Content = null; backdropEl = null; shownTitle = null;
+                    HeldGuard.Arm("overlay closed");   // 1.3-10
                     CapturePad(false);
                     if (restoreFocus) RestoreFocus(own0);
                 };
@@ -732,7 +751,7 @@ namespace ConsoleHub
                 it.Root = new Border { Height = 75, MinWidth = 160, CornerRadius = new CornerRadius(37.5), Padding = new Thickness(39, 0, 39, 0), Background = ButtonIdleBrush, Cursor = Cursors.Hand, Child = it.Label };
                 it.Label.HorizontalAlignment = HorizontalAlignment.Center;
                 // board: focused button = light pill with a dark gap and a white ring (box-shadow 0 0 0 3px base, 0 0 0 5.5px white)
-                it.Ring = new Border { CornerRadius = new CornerRadius(46), BorderThickness = new Thickness(3.75), Padding = new Thickness(4.5), Margin = new Thickness(4, 0, 4, 0), BorderBrush = Brushes.Transparent, Child = it.Root };
+                it.Ring = new Border { CornerRadius = new CornerRadius(46), BorderThickness = new Thickness(3.75 * Tokens.RingScale), Padding = new Thickness(4.5), Margin = new Thickness(4, 0, 4, 0), BorderBrush = Brushes.Transparent, Child = it.Root };
                 it.Ring.MouseEnter += (s, e) => { if (HoverOk) Select(items.IndexOf(it)); };
                 it.Ring.MouseLeftButtonUp += (s, e) => { Select(items.IndexOf(it)); Activate(it); };
                 return it.Ring;
@@ -953,7 +972,14 @@ namespace ConsoleHub
             return i >= 0 && i < items.Count ? i : from;
         }
 
-        private static void Move(int d) { var n = Next(sel, d); if (n != sel) { Select(n); Sound(); } else Edge(); }
+        private static void Move(int d) { var n = Next(sel, d); if (n != sel) { Select(n); FocusSound(items[n]); } else Edge(); }
+        /// <summary>1.3-7 sound cues: switches, ‹choices› and confirm rows sound different from plain rows (Settings → Sound cues).</summary>
+        private static void FocusSound(OverlayItem it)
+        {
+            var n = HubSettings.Current?.SoundCues != true || it == null ? null
+                  : it.Confirm ? "tick_warn" : it.Switch != null ? "tick_switch" : it.Adjust != null ? "tick_choice" : null;
+            if (n != null) HubSound.Play(n, 0.25); else Sound();
+        }
         // 4.0 S5g: soft bump at the end of a list (throttled so a held stick does not buzz)
         private static DateTime edgeAt;
         internal static void Edge() { if ((DateTime.Now - edgeAt).TotalMilliseconds < 300) return; edgeAt = DateTime.Now; HubSound.Play("edge", 0.35); }
@@ -969,7 +995,9 @@ namespace ConsoleHub
             if (sel >= 0 && sel < items.Count && items[sel].Root != null) Paint(items[sel], false);
             sel = i;
             Paint(items[sel], true);
-            items[sel].Root.BringIntoView();
+            var root = items[sel].Root;   // 1.5-1: on a fresh page the row is not laid out yet - scroll once it is (reopen with a row far down)
+            if (root.IsLoaded) root.BringIntoView();
+            else root.Dispatcher.BeginInvoke(new Action(() => { if (sel >= 0 && sel < items.Count && items[sel].Root == root) root.BringIntoView(); }), System.Windows.Threading.DispatcherPriority.Loaded);
             if (armed != null && armed != items[sel]) Disarm();
         }
 
@@ -986,6 +1014,7 @@ namespace ConsoleHub
                 it.Root.Background = b;
             }
             else it.Root.Background = f ? (it.Root.Background is SolidColorBrush cur && cur != PillBrush && !it.IsButton && cur.Color == Tokens.Pill ? cur : PillBrush) : (it.IsButton ? ButtonIdleBrush : Brushes.Transparent);
+            if (!it.IsButton && Tokens.RingScale > 1) { it.Root.BorderThickness = new Thickness(3); it.Root.BorderBrush = f ? AccentSolid : Brushes.Transparent; }   // 1.3-3 large focus ring
             if (it.Ring != null)
             {
                 it.Ring.BorderBrush = f ? TextBrush : Brushes.Transparent;
@@ -1002,8 +1031,19 @@ namespace ConsoleHub
             PaintSwitch(it, f);
         }
 
+        /// <summary>1.3-8: name for Windows Narrator / UI Automation = row text, then its value or switch state; the sub line as help text.</summary>
+        private static void Describe(OverlayItem it)
+        {
+            var el = (UIElement)it.Label ?? it.Root; if (el == null) return;   // the label: borders have no automation peer
+            var name = it.Label?.Text ?? it.Text ?? "";
+            var v = it.Switch != null ? (it.Switch == true ? L.T("on") : L.T("off")) : (it.ValueText?.Text ?? it.Value)?.Trim(' ', '‹', '›', '<', '>');   // "‹ value ›" -> "value"
+            AutomationProperties.SetName(el, string.IsNullOrEmpty(v) ? name : name + ", " + v);
+            if (!string.IsNullOrEmpty(it.Sub)) AutomationProperties.SetHelpText(el, it.Sub);
+        }
+
         private static void PaintSwitch(OverlayItem it, bool f)
         {
+            Describe(it);
             if (it.SwitchTrack == null) return;
             var on = it.Switch == true;
             it.SwitchTrack.Background = on ? AccentSolid : (f ? SwitchOffOnPillBrush : SwitchOffBrush);
@@ -1020,10 +1060,11 @@ namespace ConsoleHub
         private static void Activate(OverlayItem it)
         {
             if (it.Invoke == null) { if (it.Adjust != null) it.Adjust(1); return; }
+            if (it.Confirm && armed == it && DateTime.Now < armedAt.AddMilliseconds(300)) return;   // 1.3-5: a double-tap / bounce never confirms
             if (it.Confirm && (armed != it || DateTime.Now > armedUntil))
             {
-                Disarm(); armed = it; armedUntil = DateTime.Now.AddSeconds(4);
-                it.Label.Text = it.Text + (it.IsButton ? " – nochmal Ⓐ" : L.T(" – press Ⓐ again to confirm")); Paint(it, sel >= 0 && sel < items.Count && items[sel] == it);
+                Disarm(); armed = it; armedAt = DateTime.Now; armedUntil = DateTime.Now.AddSeconds(4);
+                it.Label.Text = it.Text + (it.IsButton ? L.T(" – Ⓐ again") : L.T(" – press Ⓐ again to confirm")); Paint(it, sel >= 0 && sel < items.Count && items[sel] == it);
                 return;
             }
             Disarm();

@@ -48,6 +48,9 @@ namespace ConsoleHub
                                                        !(g.Platforms?.Any(p => p.Name == "Apps") ?? false) &&
                                                        (g.PluginId == Guid.Empty || g.PluginId == SteamPlugin)).ToList();
             int n = 0, trailers = 0;
+            var dataDir = Path.GetDirectoryName(cacheFile);
+            clips = TrailerSlideshow.Generated(dataDir);
+            movieMiss = new RetryLedger(dataDir, "steam-trailer");   // 1.3 (L-6): appdetails without movies -> 7 d / 30 d instead of every run
             foreach (var g in games)
             {
                 if (stop.IsCancellationRequested) break;
@@ -61,7 +64,8 @@ namespace ConsoleHub
                 catch (Exception e) { rep.Line($"Steam data for {g.Name} failed: {e.Message}"); }
             }
             rep.Line($"Steam sync finished: {games.Count} PC games checked, {n} updated, {trailers} trailers loaded");
-            YouTubeTrailers(stop);
+            movieMiss.Save();
+            // 1.3: YouTube trailers are their own pipeline step after the achievements (they take ~10 s per game and blocked them)
         }
 
         /// <summary>Node.js as JavaScript runtime for yt-dlp (otherwise many YouTube formats are missing).</summary>
@@ -72,13 +76,27 @@ namespace ConsoleHub
         }
 
         // ---------- Trailers from YouTube (console games etc., via yt-dlp from Extra Metadata Loader) ----------
-        private void YouTubeTrailers(CancellationToken stop)
+        /// <summary>1.3 (L-2): one run spends at most this long on YouTube, then the pipeline finishes and a catch-up run continues later
+        /// (the per-game ledger makes it resume where it stopped). Before: hours per run, every step after it starved.</summary>
+        internal static TimeSpan YouTubeBudget = TimeSpan.FromMinutes(20);
+        /// <summary>true = the last run stopped at its time budget with games left.</summary>
+        internal static bool YouTubeMoreLeft;
+        /// <summary>1.3 (L-6): exact YouTube id per game (IGDB game_videos), set by the pipeline; null = search only.</summary>
+        internal Func<Game, string> VideoIdLookup;
+
+        public void YouTubeTrailers(CancellationToken stop)
         {
+            YouTubeMoreLeft = false;
+            var budget = System.Diagnostics.Stopwatch.StartNew();
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var ytdlp = Path.Combine(local, "Playnite", "yt-dlp.exe");
             var ff = TrailerCompressor.Ffmpeg();
             if (!File.Exists(ytdlp) || ff == null || ff.IndexOf("Free Download Manager", StringComparison.OrdinalIgnoreCase) >= 0) { rep.Line("YouTube trailers: yt-dlp/ffmpeg not found"); return; }
             var ledger = Path.Combine(Path.GetDirectoryName(cacheFile), "youtube-versucht.txt");
+            // 1.3 (L-2): YouTube's "sign in to confirm you're not a bot" wall needs a login (never done) - after it was seen, pause 1 day
+            var pauseFile = Path.Combine(Path.GetDirectoryName(cacheFile), "youtube-pause.txt");
+            try { if (File.Exists(pauseFile) && DateTime.TryParse(File.ReadAllText(pauseFile).Trim(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var until) && DateTime.Now < until) { rep.Line($"YouTube trailers: paused until {until:dd.MM. HH:mm} (YouTube asks automated downloads to sign in)"); return; } } catch { }
+            int botWall = 0;
             // remember the attempt (id|date); if unsuccessful try again after 7 days (YouTube changes constantly)
             var tried = new HashSet<string>((File.Exists(ledger) ? File.ReadAllLines(ledger) : new string[0])
                 .Select(l => l.Split('|')).Where(p => p.Length >= 2 && (DateTime.TryParseExact(p[1], "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var d) && (DateTime.Now - d).TotalDays < 7))
@@ -86,10 +104,12 @@ namespace ConsoleHub
             var slideshows = TrailerSlideshow.Generated(Path.GetDirectoryName(cacheFile));
             var games = api.Database.Games.Where(g => !g.Hidden && g.IsInstalled && !(g.GameId ?? "").StartsWith(Apps.GameIdPrefix) &&
                                                        !(g.Platforms?.Any(p => p.Name == "Apps") ?? false) && (!HasTrailer(g) || slideshows.Contains(g.Id.ToString())) && !tried.Contains(g.Id.ToString())).ToList();
-            int ok = 0;
+            int ok = 0, done = 0, byId = 0;
             foreach (var g in games)
             {
                 if (stop.IsCancellationRequested) break;
+                if (budget.Elapsed > YouTubeBudget) { YouTubeMoreLeft = true; break; }
+                done++;
                 var plat = IsPc(g) ? "PC" : (g.Platforms?.FirstOrDefault()?.Name ?? "");
                 var q = (Clean(g.Name) + " " + plat + " official trailer").Replace("\"", "");
                 var dir = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", g.Id.ToString());
@@ -97,16 +117,37 @@ namespace ConsoleHub
                 var tmpBase = Path.Combine(dir, "_yt");
                 try
                 {
-                    var args = "\"ytsearch6:" + q + "\" --match-filter \"duration < 330 & duration > 25\" --max-downloads 1 " +
+                    // 1.3 (L-6): IGDB knows the exact YouTube id for many games - fetch that video instead of searching
+                    string vid = null;
+                    try { vid = VideoIdLookup?.Invoke(g); } catch { }
+                    if (vid != null) byId++;
+                    var src = vid != null ? "https://www.youtube.com/watch?v=" + vid : "ytsearch6:" + q;
+                    var args = "\"" + src + "\" --match-filter \"duration < 330 & duration > 25\" --max-downloads 1 " +
                                "-f \"bv*[height<=720][fps<=30][vcodec^=avc1]+ba[ext=m4a]/b[height<=720][vcodec^=avc1]/18\" --http-chunk-size 10M --retries 3 --merge-output-format mp4 " + JsRuntime() +
                                "--ffmpeg-location \"" + Path.GetDirectoryName(ff) + "\" -o \"" + tmpBase + ".%(ext)s\" --no-playlist --no-progress --quiet --no-warnings";
-                    var psi = new ProcessStartInfo(ytdlp, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = false, RedirectStandardOutput = false };
-                    using (var p = Process.Start(psi))
+                    var psi = new ProcessStartInfo(ytdlp, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = false };
+                    var err = new System.Text.StringBuilder();
+                    using (var p = new Process { StartInfo = psi })
                     {
+                        // stderr is read asynchronously (event), so a hanging child can never block a read
+                        p.ErrorDataReceived += (o, e2) => { if (e2.Data != null) lock (err) if (err.Length < 8000) err.AppendLine(e2.Data); };
+                        p.Start(); p.BeginErrorReadLine();
                         try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
-                        // do not redirect output: otherwise a hanging child process can block reading forever
                         if (!p.WaitForExit(150000)) { try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }); } catch { } p.WaitForExit(10000); }
+                        else p.WaitForExit();
                     }
+                    string errText; lock (err) errText = err.ToString();
+                    if (errText.IndexOf("confirm you", StringComparison.OrdinalIgnoreCase) >= 0 && errText.IndexOf("not a bot", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        if (++botWall >= 3)
+                        {
+                            try { File.WriteAllText(pauseFile, DateTime.Now.AddDays(1).ToString("o", System.Globalization.CultureInfo.InvariantCulture)); } catch { }
+                            rep.Line("YouTube trailers: YouTube asks automated downloads to sign in (bot check) - paused for 1 day; Lumen never signs in. Games stay untried.");
+                            break;
+                        }
+                        continue;   // blocked, not "no trailer": the game is not marked as tried
+                    }
+                    botWall = 0;
                     var got = tmpBase + ".mp4";
                     if (File.Exists(got) && new FileInfo(got).Length > 300 * 1024)
                     {
@@ -115,7 +156,8 @@ namespace ConsoleHub
                         File.Move(got, target);
                         try { File.AppendAllText(trailerLedger, target + "|" + new FileInfo(target).Length + Environment.NewLine); } catch { }
                         ok++;
-                        rep.Line($"Trailer (YouTube) loaded: {g.Name}");
+                        ForgetClip(g);
+                        rep.Line($"Trailer (YouTube{(vid != null ? ", IGDB id" : "")}) loaded: {g.Name}");
                     }
                     else rep.Line($"No matching trailer found: {g.Name}");
                 }
@@ -124,7 +166,7 @@ namespace ConsoleHub
                 try { File.AppendAllText(ledger, g.Id + "|" + DateTime.Now.ToString("yyyyMMdd") + Environment.NewLine); } catch { }
                 Thread.Sleep(2000);
             }
-            rep.Line($"YouTube trailers: {ok} of {games.Count} loaded");
+            rep.Line($"YouTube trailers: {ok} of {done} loaded ({byId} by IGDB video id)" + (YouTubeMoreLeft ? $" – time budget used, {games.Count - done} continue in the next run" : ""));
         }
 
         // ---------- AppId ----------
@@ -132,7 +174,13 @@ namespace ConsoleHub
         {
             if (g.PluginId == SteamPlugin && Regex.IsMatch(g.GameId ?? "", @"^\d+$")) return g.GameId;
             if (cache.TryGetValue(g.Name, out var c) && c != "0") return c;
-            if (c == "0" && cache.ContainsKey(g.Name + "#2")) return null; // second attempt already unsuccessful
+            // 1.3 (L-3): two misses -> wait 30 days, then search again (was: never again). "#2" holds the date of the second miss.
+            if (c == "0" && cache.TryGetValue(g.Name + "#2", out var since))
+            {
+                if (!DateTime.TryParseExact(since, "yyyyMMdd", null, DateTimeStyles.None, out var d2)) { d2 = DateTime.Now; cache[g.Name + "#2"] = d2.ToString("yyyyMMdd"); try { File.WriteAllLines(cacheFile, cache.Select(kv => kv.Key.Replace("|", " ") + "|" + kv.Value)); } catch { } }   // old entry "0": start the 30 days now
+                if ((DateTime.Now - d2).TotalDays < 30) return null;
+                cache.Remove(g.Name + "#2"); c = null;
+            }
             string found = null;
             try
             {
@@ -149,7 +197,7 @@ namespace ConsoleHub
             }
             catch (Exception e) { rep.Line($"Steam search for {g.Name} failed: {e.Message}"); return null; }
             cache[g.Name] = found ?? "0";
-            if (found == null && c == "0") cache[g.Name + "#2"] = "0";
+            if (found == null && c == "0") cache[g.Name + "#2"] = DateTime.Now.ToString("yyyyMMdd");
             try { File.WriteAllLines(cacheFile, cache.Select(kv => kv.Key.Replace("|", " ") + "|" + kv.Value)); } catch { }
             return found;
         }
@@ -196,8 +244,9 @@ namespace ConsoleHub
             var done = new List<string>();
             var db = api.Database;
             Dictionary<string, object> d = null;
+            bool wantMovie = !RealTrailer(g) && movieMiss.Due("pc:" + g.Id, g.Name);
             bool NeedDetails() => string.IsNullOrEmpty(g.Description) || Empty(g.GenreIds) || Empty(g.DeveloperIds) || Empty(g.PublisherIds) ||
-                                  Empty(g.FeatureIds) || g.ReleaseDate == null || !HasTrailer(g);
+                                  Empty(g.FeatureIds) || g.ReleaseDate == null || wantMovie;
             if (NeedDetails())
             {
                 Thread.Sleep(1500);
@@ -246,9 +295,28 @@ namespace ConsoleHub
                 catch { try { File.Delete(logo); } catch { } }
             }
             // Trailer
-            if (!HasTrailer(g) && d != null && LoadTrailer(d, Path.Combine(extra, "VideoTrailer.mp4"))) { trailers++; done.Add("Trailer"); }
+            if (wantMovie && d != null)
+            {
+                if (LoadTrailer(d, Path.Combine(extra, "VideoTrailer.mp4"))) { trailers++; done.Add("Trailer"); movieMiss.Hit("pc:" + g.Id); ForgetClip(g); }
+                else movieMiss.Miss("pc:" + g.Id, g.Name);
+            }
             return done;
         }
+
+        private HashSet<string> clips = new HashSet<string>();
+        private RetryLedger movieMiss;
+
+        /// <summary>1.3 (L-6): a trailer file that is not one of Lumen's own image clips.</summary>
+        private bool RealTrailer(Game g) => HasTrailer(g) && !clips.Contains(g.Id.ToString());
+
+        private void ForgetClip(Game g)
+        {
+            clips.Remove(g.Id.ToString());
+            TrailerSlideshow.Forget(Path.GetDirectoryName(cacheFile), g.Id.ToString());
+        }
+
+        // 1.3 (L-6): Steam movies by name for emulated games were tried and dropped - in two test runs all 8 hits were
+        // remakes or unrelated same-name games (the emulated games' own metadata often already belongs to the remake).
 
         private bool HasTrailer(Game g)
         {
@@ -279,6 +347,7 @@ namespace ConsoleHub
                     if (!p.WaitForExit(600000)) { try { p.Kill(); } catch { } return false; }
                     if (p.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length < 300 * 1024) return false;
                 }
+                if (File.Exists(target)) File.Delete(target);   // 1.3 (L-6): a real trailer replaces the image clip
                 File.Move(tmp, target);
                 try { File.AppendAllText(trailerLedger, target + "|" + new FileInfo(target).Length + Environment.NewLine); } catch { }
                 return true;

@@ -245,10 +245,28 @@ namespace ConsoleHub
                 if (!tree.Contains(WindowPid(h))) return true;
                 GetWindowRect(h, out var r);
                 long area = (long)Math.Max(1, r.R - r.L) * Math.Max(1, r.B - r.T);   // minimized windows still count (smallest)
+                if (!IsIconic(h) && (r.R - r.L < 160 || r.B - r.T < 120)) return true;   // 1.3-11: splash/helper windows below 160x120 are never the game
                 if (area > bestArea) { bestArea = area; best = h; }
                 return true;
             }, IntPtr.Zero);
+            if (best != IntPtr.Zero) { lastGame = best; lastGamePid = WindowPid(best); lastGameStart = ProcessStart(lastGamePid); }
+            else if (lastGame != IntPtr.Zero && IsWindow(lastGame) && IsVisible(lastGame) && WindowPid(lastGame) == lastGamePid && ProcessStart(lastGamePid) == lastGameStart)
+                best = lastGame;   // 1.3-11: launcher gone (tree empty) - the last game window is still the same process (PID + start time, no reused PID)
             return best;
+        }
+        private static IntPtr lastGame; private static int lastGamePid; private static DateTime lastGameStart;
+        public static void ForgetGameWindow() { lastGame = IntPtr.Zero; lastGamePid = 0; }
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        private static DateTime ProcessStart(int pid) { try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) return p.StartTime; } catch { return DateTime.MinValue; } }
+
+        /// <summary>1.3-11: window covers its whole monitor without a caption (borderless fullscreen) - for logs/diagnostics.</summary>
+        public static bool IsBorderless(IntPtr h)
+        {
+            if (h == IntPtr.Zero || !GetWindowRect(h, out var r)) return false;
+            var mon = System.Windows.Forms.Screen.FromHandle(h).Bounds;
+            var noCaption = (GetWindowLong(h, -16 /* GWL_STYLE */) & 0x00C00000 /* WS_CAPTION */) != 0x00C00000;
+            return noCaption && r.L <= mon.Left && r.T <= mon.Top && r.R >= mon.Right && r.B >= mon.Bottom;
         }
 
         /// <summary>1.2: runs on its own STA thread - the start wait (400 ms) and COM activation must not stall the gamepad poll loop.</summary>

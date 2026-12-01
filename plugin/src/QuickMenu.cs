@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -47,9 +48,9 @@ namespace ConsoleHub
         private DispatcherTimer clockTimer;
         private TextBlock clock, date, cpuV, gpuV, tempV, ramV, padV, gameName;
         private Border gameCard;
-        private Row volumeRow, brightnessRow, muteRow, closeGameRow, backRow, resumeRow, achRow, saveRow, randomRow;
+        private Row volumeRow, brightnessRow, muteRow, closeGameRow, backRow, resumeRow, achRow, saveRow, randomRow, keysRow;
         private int volume = -1, brightness = -1;
-        private Row armed; private DateTime armedUntil;
+        private Row armed; private DateTime armedUntil, armedAt;
 
         public bool IsOpen => win != null && win.IsVisible && !closing;
         public event Action Closed;
@@ -66,8 +67,9 @@ namespace ConsoleHub
 
         // 4.0 (S2): same palette as the hub overlays (Tokens)
         private static readonly Brush Text = HubOverlay.TextBrush;
-        private static readonly Brush TextDim = HubOverlay.DimBrush;
-        private static readonly Brush Hair = HubOverlay.HairBrush;
+        private static Brush TextDim => HubOverlay.DimBrush;   // 1.3-3: follows High contrast
+        private static Brush Hair => HubOverlay.HairBrush;
+        private static Brush RingBrush => HubOverlay.AccentRing;   // 1.4-5: follows the accent colour
         private static readonly Brush Accent = Tokens.Brush(Tokens.Pill);   // R7: neutral slider fill (owner: no accent tint)
         private static readonly Brush Warn = HubOverlay.WarnBrush;
         private static readonly FontFamily Ui = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -125,6 +127,7 @@ namespace ConsoleHub
             resumeRow = AddRow(list, "\uE768", L.T("Resume"), () => Close(true));
             achRow = AddRow(list, "\uE735", L.T("Achievements for this game"), () => { Close(false); host.OpenHub("gameach"); });
             saveRow = AddRow(list, "\uE74E", L.T("Back up save now"), () => { host.BackupNow(); Close(true); });
+            keysRow = AddRow(list, "\uE765", L.T("Controller shortcuts"), () => { Close(false); host.OpenHub("hotkeys"); });   // 1.5-2 legend
             closeGameRow = AddRow(list, "", L.T("Quit game"), () => { host.CloseRunningGame(); Close(false); }, confirm: true);
             backRow = AddRow(list, "", L.T("Back to Playnite"), () => { host.BackToPlaynite(); Close(false); });
             AddRow(list, "\uE722", L.T("Screenshot"), () => { Close(true); host.Screenshot(); });
@@ -186,7 +189,7 @@ namespace ConsoleHub
         private static int Clamp(int v) => Math.Max(0, Math.Min(100, v));
 
         private static TextBlock T(string s, double size, Brush fg, FontFamily f = null) =>
-            new TextBlock { Text = s, FontSize = size, Foreground = fg, FontFamily = f ?? Ui };
+            new TextBlock { Text = s, FontSize = Tokens.Font(size), Foreground = fg, FontFamily = f ?? Ui };   // 1.3-1
 
         private static FrameworkElement Section(string s)
         {
@@ -274,7 +277,7 @@ namespace ConsoleHub
                 win?.Dispatcher.BeginInvoke(new Action(() => { brightness = b; brightnessRow.Root.Visibility = b >= 0 ? Visibility.Visible : Visibility.Collapsed; Refresh(); }));
             });
             var game = host.RunningGameName;
-            gameCard.Visibility = closeGameRow.Root.Visibility = resumeRow.Root.Visibility = saveRow.Root.Visibility = game != null ? Visibility.Visible : Visibility.Collapsed;
+            gameCard.Visibility = closeGameRow.Root.Visibility = resumeRow.Root.Visibility = saveRow.Root.Visibility = keysRow.Root.Visibility = game != null ? Visibility.Visible : Visibility.Collapsed;
             randomRow.Root.Visibility = game == null && !host.AppSessionActive && !Worlds.InMenu ? Visibility.Visible : Visibility.Collapsed;
             achRow.Root.Visibility = game != null && host.RunningGameHasAchievements ? Visibility.Visible : Visibility.Collapsed;
             backRow.Root.Visibility = (game != null || host.AppSessionActive) ? Visibility.Visible : Visibility.Collapsed;
@@ -399,22 +402,26 @@ namespace ConsoleHub
         private void Paint(Row r, bool f)
         {
             r.Root.Background = f ? PillBg : Brushes.Transparent;
+            if (Tokens.RingScale > 1) { r.Root.BorderThickness = new Thickness(3); r.Root.BorderBrush = f ? RingBrush : Brushes.Transparent; }   // 1.3-3 large focus ring
             r.Label.Foreground = armed == r ? (f ? WarnOnPill : Warn) : (f ? PillInk : Text);
             if (r.Icon != null) r.Icon.Foreground = f ? PillInk : Text;
             if (r.Value != null) r.Value.Foreground = f ? PillInkDim : TextDim;
             if (r.BarHost != null) { r.BarHost.Background = f ? PillTrack : Hair; r.Bar.Background = f ? PillInk : Accent; }
+            AutomationProperties.SetName(r.Label, string.IsNullOrEmpty(r.Value?.Text) ? r.Label.Text : r.Label.Text + ", " + r.Value.Text);   // 1.3-8 Narrator / UI Automation
         }
         private const double SheetWidth = 900;
-        private static readonly Brush PillBg = Tokens.Brush(Tokens.Pill), PillInk = Tokens.Brush(Tokens.PillText), PillInkDim = Tokens.Brush(Tokens.PillTextDim),
+        private static Brush PillInkDim => HubOverlay.PillDimBrush;   // 1.3-3: follows High contrast
+        private static readonly Brush PillBg = Tokens.Brush(Tokens.Pill), PillInk = Tokens.Brush(Tokens.PillText),
                                       WarnOnPill = Tokens.Brush(Tokens.WarningOnPill), PillTrack = Tokens.Brush(Tokens.Alpha(Tokens.PillText, 0x30));
 
         private void Activate(Row r)
         {
             if (r.Invoke == null) return;
+            if (r.Confirm && armed == r && DateTime.Now < armedAt.AddMilliseconds(300)) return;   // 1.3-5: a double-tap / bounce never confirms
             if (r.Confirm && (armed != r || DateTime.Now > armedUntil))
             {
                 Disarm();
-                armed = r; armedUntil = DateTime.Now.AddSeconds(4);
+                armed = r; armedAt = DateTime.Now; armedUntil = DateTime.Now.AddSeconds(4);
                 r.Label.Text = r.Text + L.T(" – press Ⓐ again to confirm");
                 Paint(r, rows.IndexOf(r) == sel);
                 return;

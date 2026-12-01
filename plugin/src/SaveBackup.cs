@@ -49,6 +49,30 @@ namespace ConsoleHub
         };
 
         /// <summary>After the game (in the background).</summary>
+        // 1.4-6: when each game was last backed up (index for the details chip - scanning the backup folders is too slow there)
+        private static string LastFile => Path.Combine(MoreData.DataDir ?? HubSettings.Dir ?? "", "save-last.json");
+        private static Dictionary<string, DateTime> lastIndex;
+        private static readonly object lastLock = new object();
+        public static DateTime? LastBackup(Guid gameId)
+        {
+            lock (lastLock)
+            {
+                if (lastIndex == null) try { lastIndex = File.Exists(LastFile) ? new JavaScriptSerializer().Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(LastFile)) : null; } catch { }
+                if (lastIndex == null) lastIndex = new Dictionary<string, DateTime>();
+                return lastIndex.TryGetValue(gameId.ToString(), out var d) ? d.ToLocalTime() : (DateTime?)null;
+            }
+        }
+        private static void MarkBackedUp(Guid gameId)
+        {
+            lock (lastLock)
+            {
+                LastBackup(gameId);
+                lastIndex[gameId.ToString()] = DateTime.UtcNow;
+                try { var tmp = LastFile + ".tmp"; File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(lastIndex)); if (File.Exists(LastFile)) File.Replace(tmp, LastFile, null); else File.Move(tmp, LastFile); } catch { }
+            }
+        }
+        [ThreadStatic] private static Guid currentGame;
+
         public void AfterGame(Game g)
         {
             if (!HubSettings.Current.SaveBackup || g == null || string.IsNullOrWhiteSpace(Root)) return;
@@ -65,12 +89,19 @@ namespace ConsoleHub
         {
             var emu = g.GameActions?.FirstOrDefault(a => a.Type == GameActionType.Emulator);
             if (emu != null) { BackupEmulator(g, emu); return; }
+            if (Recompilations.Is(g))   // 1.5-5: a port's own save + mod folders (and RecompLauncher's per-game saves)
+            {
+                currentGame = g.Id;
+                var rd = Recompilations.BackupDirs(g, LumenPaths.ConfigFile("recomps.json")).Where(d => DirSize(d) < 800L * 1024 * 1024).ToList();
+                if (rd.Count > 0) { rep.Line($"Save backup (recompilation): {g.Name} – {string.Join(", ", rd.Select(Path.GetFileName))}"); Zip(Path.Combine(Root, "Recompilations", Safe(g.Name)), g.Name, rd, new List<string>()); }
+            }
             var title = LudusaviTitle(g);
             if (title != null)
             {
                 var keep = Math.Max(2, HubSettings.Current.BackupVersions);
                 var r = Run($"backup --force --api --format zip --full-limit 2 --differential-limit {Math.Max(0, keep / 2 - 1)} --path \"{Path.Combine(Root, "PC")}\" \"{title}\"", 300);
                 rep.Line($"Save backed up (Ludusavi): {g.Name} -> {title}{(r == null ? " (failed)" : "")}");
+                if (r != null) MarkBackedUp(g.Id);
             }
             // standalone games: Steam emulator saves in addition
             var appid = LocalAchievements.AppIdOf(g.Id);
@@ -80,12 +111,14 @@ namespace ConsoleHub
                 var pub = Environment.GetEnvironmentVariable("PUBLIC") ?? @"C:\Users\Public";
                 var dirs = new[] { Path.Combine(appdata, "GSE Saves", appid), Path.Combine(appdata, "Goldberg SteamEmu Saves", appid), Path.Combine(pub, @"Documents\Steam\CODEX", appid),
                                    Path.Combine(pub, @"Documents\Steam\RUNE", appid), Path.Combine(pub, @"Documents\OnlineFix", appid), Path.Combine(appdata, @"Steam\CODEX", appid) }.Where(Directory.Exists).ToList();
+                currentGame = g.Id;
                 if (dirs.Count > 0) Zip(Path.Combine(Root, "Eigenständig", Safe(g.Name)), g.Name, dirs, new List<string>());
             }
         }
 
         private void BackupEmulator(Game g, GameAction act)
         {
+            currentGame = g.Id;
             var em = act.EmulatorId != Guid.Empty ? api.Database.Emulators[act.EmulatorId] : null;
             var emuDir = em?.InstallDir;
             try { if (emuDir != null) emuDir = api.ExpandGameVariables(g, emuDir); } catch { }
@@ -113,9 +146,56 @@ namespace ConsoleHub
             Zip(Path.Combine(Root, "Emulatoren", key ?? Safe(em?.Name ?? "Emulator")), g.Name, dirs, files);
         }
 
+        /// <summary>1.4-6: fingerprint of the save files (path + content hash) - a backup identical to the newest one is skipped.</summary>
+        private static string Signature(List<string> dirs, List<string> files)
+        {
+            var sb = new StringBuilder();
+            foreach (var d in dirs)
+                foreach (var f in Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                    sb.Append(f).Append('|').Append(FileKey(f)).Append('\n');
+            foreach (var f in files.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                sb.Append(f).Append('|').Append(FileKey(f)).Append('\n');
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()))).Replace("-", "");
+        }
+        /// <summary>Content hash (emulators rewrite unchanged saves on exit, so the time alone always differs); size + time above 64 MB.</summary>
+        private static string FileKey(string f)
+        {
+            try
+            {
+                var fi = new FileInfo(f);
+                if (fi.Length > 64L * 1024 * 1024) return fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
+                using (var sha = System.Security.Cryptography.SHA256.Create()) using (var st = File.OpenRead(f))
+                    return BitConverter.ToString(sha.ComputeHash(st)).Replace("-", "");
+            }
+            catch { return "?"; }
+        }
+        private static string SignatureOf(string zip)
+        {
+            try
+            {
+                using (var z = ZipFile.OpenRead(zip))
+                {
+                    var e = z.GetEntry("_herkunft.txt"); if (e == null) return null;
+                    using (var r = new StreamReader(e.Open(), Encoding.UTF8))
+                        for (string l; (l = r.ReadLine()) != null;) if (l.StartsWith("#signature\t")) return l.Substring(11);
+                }
+            }
+            catch { }
+            return null;
+        }
+
         private void Zip(string targetDir, string game, List<string> dirs, List<string> files)
         {
             Directory.CreateDirectory(targetDir);
+            var sig = Signature(dirs, files);
+            var newest = Directory.GetFiles(targetDir, "*_" + Safe(game) + ".zip").OrderByDescending(f => f).FirstOrDefault();
+            if (newest != null && SignatureOf(newest) == sig)
+            {
+                rep.Line($"Save unchanged: {game} - no new backup (newest: {Path.GetFileName(newest)})");
+                if (currentGame != Guid.Empty) MarkBackedUp(currentGame);
+                return;
+            }
             var zip = Path.Combine(targetDir, $"{DateTime.Now:yyyy-MM-dd_HH-mm}_{Safe(game)}.zip");
             var tmp = zip + ".part";
             var skipped = 0;   // N12: unreadable (locked) files - an incomplete backup must not prune complete ones
@@ -123,6 +203,7 @@ namespace ConsoleHub
             using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
             {
                 var manifest = new StringBuilder();
+                manifest.AppendLine("#signature\t" + sig);   // 1.4-6: path/content fingerprint of the saved files
                 int i = 0;
                 foreach (var d in dirs)
                 {
@@ -142,6 +223,8 @@ namespace ConsoleHub
             if (skipped == 0) foreach (var old in mine.Skip(Math.Max(1, HubSettings.Current.BackupVersions))) try { File.Delete(old); } catch { }
             else rep.Line($"Save backup incomplete: {skipped} files skipped (locked?) - older versions kept");
             rep.Line($"Save backed up: {game} -> {zip}");
+            SyncFolders.Check(targetDir, game, rep);   // 1.5-6
+            if (currentGame != Guid.Empty) MarkBackedUp(currentGame);
         }
 
         // ---------- Restore ----------
@@ -151,9 +234,9 @@ namespace ConsoleHub
         {
             var r = new List<Version>();
             if (string.IsNullOrWhiteSpace(Root)) return r;
-            foreach (var d in new[] { "Emulatoren", "Eigenständig" }.Select(x => Path.Combine(Root, x)).Where(Directory.Exists))
+            foreach (var d in new[] { "Emulatoren", "Eigenständig", "Recompilations" }.Select(x => Path.Combine(Root, x)).Where(Directory.Exists))
                 foreach (var z in Directory.GetFiles(d, "*_" + Safe(g.Name) + ".zip", SearchOption.AllDirectories))
-                    r.Add(new Version { Zip = z, When = File.GetLastWriteTime(z), Label = (z.Contains("Emulatoren") ? "Emulator" : "Steam-Emulator") });
+                    r.Add(new Version { Zip = z, When = File.GetLastWriteTime(z), Label = (z.Contains("Emulatoren") ? "Emulator" : z.Contains("Recompilations") ? "Recompilation" : "Steam-Emulator") });
             if (g.GameActions?.Any(a => a.Type == GameActionType.Emulator) != true)
             {
                 var title = LudusaviTitle(g);

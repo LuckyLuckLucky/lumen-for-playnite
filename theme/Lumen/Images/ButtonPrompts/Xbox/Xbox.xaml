@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!--
       4.0 S3R/F5 (DESIGN.md "Hint bar", concept v2): every button prompt is a solid key cap - light pill, dark letter -
@@ -27,6 +28,19 @@
 
     <DataTemplate x:Key="ButtonPromptA">
         <Viewbox><Border Style="{StaticResource LumenKeyCap}" Width="32"><TextBlock Style="{StaticResource LumenKeyCapText}" Text="A" /></Border></Viewbox>
+    </DataTemplate>
+
+    <!-- 1.3-2: letters of the confirm / back caps the theme draws inline; Lumen exchanges them with "Swap A/B" -->
+    <sys:String x:Key="LumenKeyConfirm">A</sys:String>
+    <sys:String x:Key="LumenKeyCancel">B</sys:String>
+
+    <!-- 1.3-2: prompts the theme itself draws for confirm / back (game details); Lumen exchanges them with "Swap A/B" -->
+    <DataTemplate x:Key="LumenPromptConfirm">
+        <Viewbox><Border Style="{StaticResource LumenKeyCap}" Width="32"><TextBlock Style="{StaticResource LumenKeyCapText}" Text="A" /></Border></Viewbox>
+    </DataTemplate>
+
+    <DataTemplate x:Key="LumenPromptCancel">
+        <Viewbox><Border Style="{StaticResource LumenKeyCap}" Width="32"><TextBlock Style="{StaticResource LumenKeyCapText}" Text="B" /></Border></Viewbox>
     </DataTemplate>
 
     <DataTemplate x:Key="ButtonPromptB">

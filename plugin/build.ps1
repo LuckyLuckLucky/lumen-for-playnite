@@ -18,7 +18,7 @@ $out = Join-Path $here 'bin'
 New-Item -ItemType Directory -Force $out | Out-Null
 $refs = @("$pn\Playnite.SDK.dll", "$fw\System.dll", "$fw\System.Core.dll", "$fw\System.Xml.dll", "$fw\System.Xml.Linq.dll", "$fw\System.Xaml.dll",
           "$fw\WPF\PresentationFramework.dll", "$fw\WPF\PresentationCore.dll", "$fw\WPF\WindowsBase.dll", "$fw\System.Windows.Forms.dll",
-          "$fw\System.Drawing.dll", "$fw\Microsoft.CSharp.dll", "$fw\System.Management.dll", "$fw\mscorlib.dll", "$fw\WPF\UIAutomationProvider.dll", "$fw\System.Web.Extensions.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll")
+          "$fw\System.Drawing.dll", "$fw\Microsoft.CSharp.dll", "$fw\System.Management.dll", "$fw\mscorlib.dll", "$fw\WPF\UIAutomationProvider.dll", "$fw\System.Web.Extensions.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\Microsoft.VisualBasic.dll")
 $cscArgs = @('/nologo', '/target:library', '/optimize+', '/langversion:7.3', '/nostdlib+', '/noconfig', "/out:$out\ConsoleHub.dll", '/warn:3', '/nowarn:1701,1702')
 $cscArgs += $refs | ForEach-Object { "/reference:$_" }
 $cscArgs += Get-ChildItem "$here\src" -Recurse -Filter *.cs | ForEach-Object FullName

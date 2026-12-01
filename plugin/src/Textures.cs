@@ -171,7 +171,7 @@ namespace ConsoleHub
         {
             int w = (int)Math.Round(Px * st.W), h = (int)Math.Round(Px * st.H);
             BitmapSource cover = LoadImage(coverPath, Math.Min(w + 40, 460));
-            BitmapSource logo = LoadImage(logoPath, Math.Min(w * 2, 600));
+            BitmapSource logo = GameMedia.TrimTransparent(LoadImage(logoPath, Math.Min(w * 2, 600)));   // 1.3 (L-10)
 
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())

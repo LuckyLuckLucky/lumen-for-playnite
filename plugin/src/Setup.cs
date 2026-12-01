@@ -40,8 +40,8 @@ namespace ConsoleHub
             pages = new List<Page>
             {
                 new Page { Key = "welcome", Show = Welcome },
+                new Page { Key = "input", Show = Input },     // 1.5-11: language → controller (symbols, Ⓐ/Ⓑ) → folder; every choice is saved at once
                 new Page { Key = "folder", Show = Folder },
-                new Page { Key = "input", Show = Input },
                 new Page { Key = "sound", Show = Sound },
                 new Page { Key = "worlds", Show = WorldsPage },
                 new Page { Key = "recomp", Show = Recomp, When = () => !Hidden("recomp") },
@@ -186,6 +186,12 @@ namespace ConsoleHub
                 new OverlayItem { Icon = pad ? "\uE73E" : "\uE711", Text = L.T("Controller"), Value = pad ? L.T("connected") : L.T("not found"),
                                   ValueBrush = pad ? HubOverlay.GoodBrush : HubOverlay.WarnBrush,
                                   Sub = pad ? L.T("Xbox-compatible (XInput). PlayStation pads work through Steam Input or DS4Windows.") : L.T("Plug in an Xbox-compatible pad – or keep using mouse and keyboard"), Invoke = () => HubSound.Play("edge", 0.4) },
+                // 1.5-11: symbols and Ⓐ/Ⓑ right away, so every following page already shows the buttons the player has
+                Choice("", L.T("Button symbols"), new[] { "xbox", "playstation" }, () => s.PadGlyphs ?? "xbox",
+                       v => { s.PadGlyphs = v; ButtonSwap.Apply(HubPanels.Api, HubPanels.Rep); },
+                       v => v == "playstation" ? L.T("PlayStation  ✕ ○ □ △") : L.T("Xbox  A B X Y"), L.T("Hints in Lumen and in the theme; Playnite's own prompts follow after a restart")),
+                Toggle("", L.T("Swap Ⓐ and Ⓑ"), () => s.SwapAB, v => { s.SwapAB = v; ButtonSwap.Apply(HubPanels.Api, HubPanels.Rep); },
+                       L.T("Nintendo layout: the right button confirms, the bottom one goes back – in Lumen, Playnite and all button hints")),
             };
             PageOf(L.T("How do you play?"), L.T("Ⓐ select · Ⓑ back · Xbox button = quick menu. With mouse: right-click = back, wheel = scroll."), rows);
         }

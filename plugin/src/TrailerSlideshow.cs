@@ -28,20 +28,32 @@ namespace ConsoleHub
             return new HashSet<string>(File.Exists(f) ? File.ReadAllLines(f) : new string[0]);
         }
 
+        /// <summary>1.3 (L-6): the game got a real trailer - drop it from the image-clip list.</summary>
+        public static void Forget(string dataDir, string gameId)
+        {
+            var f = Path.Combine(dataDir, "trailer-bilderclip.txt");
+            try { if (File.Exists(f)) File.WriteAllLines(f, File.ReadAllLines(f).Where(l => l.Trim() != gameId)); } catch { }
+        }
+
+        internal static bool MoreLeft;
+
         public void Run(System.Threading.CancellationToken stop = default(System.Threading.CancellationToken))
         {
             var ff = TrailerCompressor.Ffmpeg();
             if (ff == null || ff.IndexOf("Free Download Manager", StringComparison.OrdinalIgnoreCase) >= 0) { rep.Line("Image trailers: ffmpeg with libx264 missing"); return; }
             int n = 0;
+            MoreLeft = false;
+            var budget = System.Diagnostics.Stopwatch.StartNew();   // 1.3 (L-2): at most 20 min per run, the next run continues
             foreach (var g in api.Database.Games.Where(x => x.IsInstalled && !x.Hidden && !(x.Platforms?.Any(p => p.Name == "Apps") ?? false) && !(x.GameId ?? "").StartsWith(Apps.GameIdPrefix)).ToList())
             {
                 if (stop.IsCancellationRequested) break;   // 1.2: Playnite exit
                 var dir = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", g.Id.ToString());
                 if (File.Exists(Path.Combine(dir, "VideoTrailer.mp4")) || File.Exists(Path.Combine(dir, "VideoMicrotrailer.mp4"))) continue;
+                if (budget.Elapsed > TimeSpan.FromMinutes(20)) { MoreLeft = true; break; }
                 try { if (Make(g, ff, dir)) { n++; File.AppendAllText(listFile, g.Id + Environment.NewLine); } }
                 catch (Exception e) { rep.Line($"Image trailer {g.Name}: {e.Message}"); }
             }
-            if (n > 0) rep.Line($"Image trailers created: {n} games");
+            if (n > 0 || MoreLeft) rep.Line($"Image trailers created: {n} games" + (MoreLeft ? " – time budget used, the rest continues in the next run" : ""));
         }
 
         private bool Make(Game g, string ff, string dir)

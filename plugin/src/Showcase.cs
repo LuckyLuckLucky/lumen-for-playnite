@@ -25,6 +25,7 @@ namespace ConsoleHub
 
         public static void PlayFile(string file, double volume = 0.5)
         {
+            if (HubSettings.Current?.SoundCues == true && Path.GetFileNameWithoutExtension(file ?? "") == "error") ShowError();   // 1.3-7, also with sounds off
             if (!HubSettings.Current.Sounds || string.IsNullOrEmpty(file) || !File.Exists(file)) return;
             var d = Application.Current?.Dispatcher; if (d == null) return;
             d.BeginInvoke(new Action(() =>
@@ -35,6 +36,19 @@ namespace ConsoleHub
                     p.Volume = volume * Math.Max(0, Math.Min(100, HubSettings.Current.SoundVolume)) / 100.0; p.Position = TimeSpan.Zero; p.Play();
                 }
                 catch { }
+            }));
+        }
+
+        /// <summary>1.3-7: the "not possible" sound as a visible message - unless the caller shows its own message right away.</summary>
+        private static void ShowError()
+        {
+            var d = Application.Current?.Dispatcher; if (d == null) return;
+            var asked = DateTime.Now;
+            d.BeginInvoke(new Action(() =>
+            {
+                var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                t.Tick += (s, e) => { t.Stop(); if (Toast.LastAt < asked.AddMilliseconds(-200)) Toast.Info(L.T("Not possible"), L.T("That did not work – details on the Status page"), "\uE7BA"); };
+                t.Start();
             }));
         }
 
@@ -93,6 +107,44 @@ namespace ConsoleHub
                 b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile; b.EndInit(); b.Freeze(); return b;
             }
             catch { return null; }
+        }
+
+        /// <summary>1.3 (L-10): logo decoded and cut to its visible pixels (many logos carry wide transparent margins and looked small / off-centre).</summary>
+        public static BitmapSource LogoBitmap(string file, int decodeWidth = 0) => TrimTransparent(Bitmap(file, decodeWidth));
+
+        /// <summary>1.3 (L-10): crop fully transparent margins (alpha &lt;= 12). Keeps the original when the image has no alpha,
+        /// the margin is tiny, the visible part would be implausibly small, or anything fails. A fully transparent image gives null.</summary>
+        public static BitmapSource TrimTransparent(BitmapSource src)
+        {
+            if (src == null) return null;
+            try
+            {
+                if (!src.Format.Equals(PixelFormats.Bgra32) && !src.Format.Equals(PixelFormats.Pbgra32) && !src.Format.Equals(PixelFormats.Prgba64) &&
+                    !src.Format.Equals(PixelFormats.Rgba64) && !src.Format.Equals(PixelFormats.Indexed8) && !src.Format.Equals(PixelFormats.Indexed4)) return src;
+                var conv = src.Format.Equals(PixelFormats.Bgra32) ? src : new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+                int w = conv.PixelWidth, h = conv.PixelHeight, stride = w * 4;
+                if (w < 8 || h < 8) return src;
+                var px = new byte[stride * h];
+                conv.CopyPixels(px, stride, 0);
+                int x0 = w, y0 = h, x1 = -1, y1 = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    int row = y * stride;
+                    for (int x = 0; x < w; x++)
+                        if (px[row + x * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+                }
+                if (x1 < 0) return null;                                                    // fully transparent = no logo (the title text shows instead)
+                int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+                if (cw < w * 0.08 || ch < h * 0.08) return src;                             // a speck - keep the original
+                if (cw >= w - 4 && ch >= h - 4) return src;                                 // nothing worth cutting
+                int pad = Math.Max(1, Math.Min(cw, ch) / 100);
+                x0 = Math.Max(0, x0 - pad); y0 = Math.Max(0, y0 - pad);
+                cw = Math.Min(w - x0, cw + 2 * pad); ch = Math.Min(h - y0, ch + 2 * pad);
+                var crop = new CroppedBitmap(conv, new Int32Rect(x0, y0, cw, ch));
+                crop.Freeze();
+                return crop;
+            }
+            catch { return src; }
         }
     }
 
@@ -156,14 +208,17 @@ namespace ConsoleHub
             var want = index; var shown = root;
             System.Threading.Tasks.Task.Run(() =>
             {
-                var bgBmp = GameMedia.Bitmap(bgFile, 1920); var lgBmp = GameMedia.Bitmap(lg, 900);
+                var bgBmp = GameMedia.Bitmap(bgFile, 1920); var lgBmp = GameMedia.LogoBitmap(lg, 900);
                 shown?.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (root == null || root != shown || index != want) return;
                     bg.Source = bgBmp;
                     var st = (ScaleTransform)bg.RenderTransform;
-                    var ken = new DoubleAnimation(1.0, 1.08, TimeSpan.FromSeconds(24)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-                    st.BeginAnimation(ScaleTransform.ScaleXProperty, ken); st.BeginAnimation(ScaleTransform.ScaleYProperty, ken);
+                    if (!HubSettings.Current.ReducedMotion)   // 1.3-6: no endless zoom with reduced motion
+                    {
+                        var ken = new DoubleAnimation(1.0, 1.08, TimeSpan.FromSeconds(24)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+                        st.BeginAnimation(ScaleTransform.ScaleXProperty, ken); st.BeginAnimation(ScaleTransform.ScaleYProperty, ken);
+                    }
                     logo.Source = lgBmp;
                     logo.Visibility = lgBmp != null ? Visibility.Visible : Visibility.Collapsed;
                     title.Content = lgBmp == null ? Wordmark.Element(g.Name, 72, 3) : null; title.Visibility = lgBmp == null ? Visibility.Visible : Visibility.Collapsed;
@@ -386,7 +441,7 @@ namespace ConsoleHub
             System.Threading.Tasks.Task.Run(() =>
             {
                 ImageSource lgBmp = null, img = null;
-                try { lgBmp = GameMedia.Bitmap(lg, 600); img = GameMedia.Bitmap(bgFile, 1920); } catch { }
+                try { lgBmp = GameMedia.LogoBitmap(lg, 600); img = GameMedia.Bitmap(bgFile, 1920); } catch { }
                 shown?.Dispatcher.BeginInvoke(new Action(() => { if (Active && root == shown) Show(g, lgBmp, img); }));
             });
         }
@@ -408,8 +463,11 @@ namespace ConsoleHub
             var top = b.Opacity < 0.5 ? b : a; var bottom = top == a ? b : a;
             top.Source = img;
             var st = new ScaleTransform(1, 1); top.RenderTransform = st;
-            var ken = new DoubleAnimation(1.0, 1.12, TimeSpan.FromSeconds(14));
-            st.BeginAnimation(ScaleTransform.ScaleXProperty, ken); st.BeginAnimation(ScaleTransform.ScaleYProperty, ken);
+            if (!HubSettings.Current.ReducedMotion)   // 1.3-6: reduced motion = still images, cross-fade only
+            {
+                var ken = new DoubleAnimation(1.0, 1.12, TimeSpan.FromSeconds(14));
+                st.BeginAnimation(ScaleTransform.ScaleXProperty, ken); st.BeginAnimation(ScaleTransform.ScaleYProperty, ken);
+            }
             top.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(1.5)));
             bottom.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromSeconds(1.5)));
             next.Interval = TimeSpan.FromSeconds(12); next.Start();

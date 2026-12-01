@@ -25,7 +25,8 @@ namespace ConsoleHub
     /// </summary>
     internal class UpdateScanner
     {
-        public class Info { public string Title, Url; public DateTime PatchDate, Installed; public int Count; public bool Exact; public long InstalledBuild, LatestBuild; public string AppId; }
+        public class Info { public string Title, Url; public DateTime PatchDate, Installed; public int Count; public bool Exact; public long InstalledBuild, LatestBuild; public string AppId;
+                            public bool Recomp; public string InstalledVersion, LatestVersion, Notes; }   // 1.5-4: recomp port vs its latest GitHub release
 
         private static readonly Guid SteamPlugin = Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab");
         private static readonly Regex PatchWords = new Regex(@"(?i)\b(patch|update|hotfix|hot-fix|fix(es)?|changelog|patch ?notes|v\d+(\.\d+)+|version \d|build \d|release notes)\b", RegexOptions.Compiled);
@@ -50,10 +51,14 @@ namespace ConsoleHub
             catch { results = new Dictionary<Guid, Info>(); }
         }
 
-        public static Info Get(Guid id) { lock (results) return results.TryGetValue(id, out var i) ? i : null; }
+        public static Info Get(Guid id) { lock (results) return results.TryGetValue(id, out var i) ? i : recomp.TryGetValue(id, out var r) ? r : null; }
+
+        /// <summary>1.5-4: recomp ports with a newer GitHub release (kept apart from the Steam results, which Run() replaces).</summary>
+        private static Dictionary<Guid, Info> recomp = new Dictionary<Guid, Info>();
+        public static void SetRecomp(Dictionary<Guid, Info> found) { lock (results) recomp = found; Application.Current?.Dispatcher.BeginInvoke(new Action(() => Changed?.Invoke())); }
 
         /// <summary>Have it checked again after a game start/update.</summary>
-        public static void Forget(Guid id) { lock (results) results.Remove(id); Changed?.Invoke(); }
+        public static void Forget(Guid id) { lock (results) { results.Remove(id); recomp.Remove(id); } Changed?.Invoke(); }
 
         public void Run(CancellationToken stop)
         {
@@ -261,7 +266,7 @@ namespace ConsoleHub
             if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(Refresh)); return; }
             var i = game == null ? null : UpdateScanner.Get(game.Id);
             pill.Visibility = i == null ? Visibility.Collapsed : Visibility.Visible;
-            if (i != null) text.Text = (i.Exact ? L.T("↑ Update available (Build ") + i.LatestBuild + ")" : L.T("↑ Update likely (") + i.PatchDate.ToString("dd.MM.yyyy") + ")");
+            if (i != null) text.Text = i.Recomp ? L.T("↑ New version ") + i.LatestVersion : (i.Exact ? L.T("↑ Update available (Build ") + i.LatestBuild + ")" : L.T("↑ Update likely (") + i.PatchDate.ToString("dd.MM.yyyy") + ")");
         }
     }
 }

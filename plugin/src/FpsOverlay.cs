@@ -83,7 +83,7 @@ namespace ConsoleHub
             if (win.Visibility != v) win.Visibility = v;
             var span = clock.Elapsed.TotalMilliseconds;
             var fps = frames / Math.Max(0.001, span / 1000.0);
-            text.Text = $"{fps,3:0} FPS  ·  max {Math.Min(worstMs, 999),3:0} ms";
+            text.Text = $"{fps,3:0} FPS  ·  max {Math.Min(worstMs, 999),3:0} ms" + (frames < 5 || fps >= 50 ? "" : fps >= 30 ? "  !" : "  !!");   // 1.3-4: level also as marks, not colour alone
             text.Foreground = fps >= 50 || frames < 5 ? HubOverlay.TextBrush : fps >= 30 ? Brushes.Gold : Brushes.OrangeRed;
             frames = 0; worstMs = 0; lastFrameMs = 0; clock.Restart();
         }

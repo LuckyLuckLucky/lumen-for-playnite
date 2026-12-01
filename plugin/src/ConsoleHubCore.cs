@@ -116,8 +116,10 @@ namespace ConsoleHub
             Try("Crash guard", () => CrashGuard.Recover(Report));
             // 3.3: Playnite's "Guide button brings Playnite to the front" steals the game's focus and shows the game status screen; Lumen uses the Xbox button itself (quick menu)
             Try("Guide button", () => { if (PlayniteApi.ApplicationSettings.Fullscreen.GuideButtonFocus) Report.Line("WARNING: fullscreenConfig.json -> GuideButtonFocus is on; the Xbox button brings Playnite to the front (set it to false, quit Playnite)."); });
+            Try("Button swap", () => { if (HubSettings.Current.SwapAB || HubSettings.Current.PadGlyphs == "playstation") ButtonSwap.Apply(PlayniteApi, Report); });   // 1.3-2 (off = Playnite's own setting is left alone)
             Try("Fonts", ApplyFonts);
             Try("Press animations", PressFx.Install);
+            Try("Safe start", () => { if (SafeMode.Held()) SafeMode.Enter(Report, "View + Menu held at start"); });   // 1.5-9: before the models are read
             Try("3D models", ExternalModel.Preload);
             // P2 (owner 2026-11-29): on a fresh install the work that depends on the setup answers (Lumen folder, emulators,
             // apps, recomp launchers, keys) waits until the setup ends and then runs in this session - no restart needed.
@@ -191,9 +193,11 @@ namespace ConsoleHub
                 var manuals = new Manuals(PlayniteApi, Report, GetPluginUserDataPath());
                 var dupes = new Duplicates(PlayniteApi, Report);
                 var recomps = new Recompilations(PlayniteApi, Report, LumenPaths.ConfigFile("recomps.json"));
+                RecompInfo.Init(GetPluginUserDataPath());
                 if (!fresh) Try("Recompilations", recomps.Sync);   // fresh install: runs with the pipeline after the setup
                 new SaveBackup(PlayniteApi, Report);
-                achWatcher = new AchievementWatcher(localAch);
+                achWatcher = new AchievementWatcher(localAch, more);
+                steamData.VideoIdLookup = more.IgdbVideoId;   // 1.3 (L-6)
                 Stats.Init(PlayniteApi, Report);
                 var none = stopCts.Token;   // R7: long steps stop when Playnite exits
                 // full enrichment one after another (never twice at once): data check/IGDB -> libretro covers ->
@@ -210,24 +214,33 @@ namespace ConsoleHub
                             enrichAgain = false;
                             // quick checks first (run during the boot screen) ...
                             Step(L.T("Looking for recompilations"), "Recompilations", recomps.Sync);
+                            Step(L.T("Looking for recompilations"), "Recompilation updates (cached)", () => RecompInfo.Releases(PlayniteApi, Report, recomps.Read(), false));   // 1.5-4: badges from the last check, before the lists
                             Step(L.T("Checking library"), "Duplicates", () => dupes.Run());
                             Step(L.T("Checking library"), "Lists", Library.RefreshTags);
                             Step(L.T("New games: adding data"), "Data check (run)", () => Audit.Run(false));
                             BootReady = true;   // N6: everything below runs behind the main menu (was ~20 s of boot screen)
                             Step(L.T("Reading achievements"), "Local achievements", () => localAch.Run());
                             Step(L.T("Reading achievements"), "Preload achievements", AchievementCenter.Warm);   // 4.0 (P01)
+                            Step(L.T("Looking for recompilations"), "Recompilation info", () => RecompInfo.Refresh(PlayniteApi, Report, GetPluginUserDataPath(), recomps.Read()));   // 1.3 (L-9)
+                            Step(L.T("Checking for updates"), "Lumen update", () => LumenUpdate.Check(Report, GetPluginUserDataPath()));   // 1.5-7
                             Step(L.T("Looking for covers"), "Cover (libretro)", () => covers.Run());   // N6: network lookups, no longer hold the boot screen
                             Step(L.T("Logos and backgrounds"), "SteamGridDB", () => sgdb.Run(none));
                             // ... then the long ones in the background
                             Step(L.T("Steam data"), "Steam data (run)", () => steamData.Run(none));
-                            Step(L.T("Trailers"), "Image trailers", () => slides.Run(none));
-                            Step(L.T("Trailers"), "Trailers (run)", () => tc.Run(none));
+                            // 1.3: achievements before the trailer work (the YouTube pass takes hours on a big library and starved them)
                             Step(L.T("Achievements and time to beat"), "Achievements/time to beat", () => more.Run(none));
+                            // 1.3 (L-2): fast gap-closer first (image clip for every game without one), then YouTube on a time budget
+                            Step(L.T("Trailers"), "Image trailers", () => slides.Run(none));
+                            Step(L.T("Trailers"), "YouTube trailers", () => steamData.YouTubeTrailers(none));
+                            Step(L.T("Trailers"), "Trailers (run)", () => tc.Run(none));
                             Step(L.T("Checking for updates"), "Update scanner", () => updates.Run(none));
                             Step(L.T("Manuals"), L.T("Manuals"), () => manuals.Run(none));
                             Step(L.T("Checking library"), "Lists", Library.RefreshTags);
                             Phase = null;
                             lastRun = DateTime.Now;
+                            Try("Status counts", HubStatus.Compute);   // 1.3 (L-1): fresh numbers for the Status page
+                            // 1.3 (L-2): YouTube stopped at its budget -> catch-up run in 30 min (the other steps are cached and fast by now)
+                            if (SteamEnricher.YouTubeMoreLeft || TrailerSlideshow.MoreLeft) newGamesTimer?.Change(TimeSpan.FromMinutes(30), System.Threading.Timeout.InfiniteTimeSpan);
                         } while (enrichAgain && !stopCts.IsCancellationRequested);
                         // open duplicate questions, as soon as the hub is in front and no game is running
                         if (dupes.PendingCount > 0)
@@ -258,7 +271,7 @@ namespace ConsoleHub
             Try("Quick menu", () =>
             {
                 menu = new QuickMenu(this);
-                menu.Closed += () => { if (pad != null) pad.MenuActive = HubOverlay.IsOpen; UpdatePause(); };
+                menu.Closed += () => { if (pad != null) pad.MenuActive = HubOverlay.IsOpen; UpdatePause(); if (!HubOverlay.IsOpen) HeldGuard.Arm("quick menu closed"); };
                 pad = new Gamepad { ModeForProcess = pid => AppManager?.ModeFor(pid) ?? PadMode.None, HubForeground = HubForeground };
                 pad.ComboPressed += () => Application.Current.Dispatcher.BeginInvoke(new Action(ToggleMenu));
                 pad.MenuButton += b => Application.Current.Dispatcher.BeginInvoke(new Action(() => { if (menu.IsOpen) menu.PadInput(b); else if (HubOverlay.IsOpen) HubOverlay.PadInput(b); }));
@@ -275,6 +288,7 @@ namespace ConsoleHub
                 HubOverlay.GameWindow = () => runningGames > 0 ? Native.GameWindow(runningPid) : IntPtr.Zero;   // 1.2.1
                 KeyboardNav.Blocked = () => runningGames > 0 || menu.IsOpen;   // 4.0 S3R/R1
                 KeyboardNav.Start();
+                HeldGuard.Start();   // 1.3-10
                 HubOverlay.AfterFocusRestored = () => { if (runningGames == 0) ShelfControl.Current?.FocusSoon(); };
                 // watchdog: release a stuck input redirect or a stuck hub window (cause of "nothing reacts")
                 var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -309,6 +323,8 @@ namespace ConsoleHub
                 Diagnostics.Start(GetPluginUserDataPath());
                 HubOverlay.Sound = () => HubSound.Play("tick", 0.22);
                 L.ApplyTheme();   // 4.0 S5c: German theme texts when selected
+                Tokens.ApplyThemeText();   // 1.3-1
+                Tokens.ApplyThemeContrast(); Tokens.ApplyThemeAccent(); HubOverlay.RefreshPalette();   // 1.3-3, 1.4-5
                 pad.HubButton += b => Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (HubOverlay.IsOpen || menu.IsOpen) return;
@@ -341,8 +357,9 @@ namespace ConsoleHub
                 Action boot = () =>
                 {
                     Try("FPS overlay", FpsOverlay.Apply);
-                    if (HubSettings.Current.BootAnimation) Try("Start animation", () => BootIntro.Play(() => Phase, () => BootReady, () => Worlds.ShowStart()));
-                    else { var mt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; mt.Tick += (s, e) => { mt.Stop(); Worlds.ShowStart(); }; mt.Start(); }
+                    SafeMode.BeginBoot();   // 1.5-9: View + Menu during the boot screen = safe start (not the quick menu)
+                    if (HubSettings.Current.BootAnimation) Try("Start animation", () => BootIntro.Play(() => Phase, () => BootReady, () => { SafeMode.BootDone(); Worlds.ShowStart(); }));
+                    else { var mt = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) }; mt.Tick += (s, e) => { mt.Stop(); SafeMode.BootDone(); Worlds.ShowStart(); }; mt.Start(); }
                 };
                 // P2 (owner 2026-11-29): a fresh install starts with the setup, BEFORE Lumen's boot screen; the boot screen then
                 // runs the held-back startup work with the answers (BootReady waits for it) and hands over to the main menu.
@@ -365,7 +382,7 @@ namespace ConsoleHub
         {
             if (stopCts.IsCancellationRequested) return;
             Phase = phase + " …";
-            var sw = System.Diagnostics.Stopwatch.StartNew(); Try(what, a);
+            var sw = System.Diagnostics.Stopwatch.StartNew(); Try(what, a); HubStatus.Invalidate();
             if (sw.ElapsedMilliseconds > 500 || !BootReady) Report.Line($"Step {what}: {sw.ElapsedMilliseconds} ms");   // N6: startup timeline
         }
 
@@ -380,6 +397,7 @@ namespace ConsoleHub
             try
             {
                 // N11: ignore a second toggle within 400 ms (Guide/combo pressed again during the open/close fade flickered the menu)
+                if (SafeMode.Booting) { SafeMode.Enter(Report, "View + Menu held on the boot screen"); return; }   // 1.5-9
                 if ((DateTime.Now - lastToggle).TotalMilliseconds < 400) return;
                 lastToggle = DateTime.Now;
                 if (menu.IsOpen) { menu.Close(true); return; }
@@ -413,12 +431,15 @@ namespace ConsoleHub
                 if (Duplicates.Current != null && Duplicates.Current.OnStarting(args.Game)) { args.CancelStartup = true; return; }
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShelfControl.Current?.PulseSelected()));
                 HubSound.Play("launch", 0.45);   // 4.0 S5g
+                var sg = args.Game; Action splash = () => { LaunchSplash.Rep = Report; LaunchSplash.Show(PlayniteApi, sg); };   // 1.4-9: before the game counts as running
+                var disp = Application.Current?.Dispatcher; if (disp != null) { if (disp.CheckAccess()) splash(); else disp.Invoke(splash); }
                 GameSettings.Apply(args.Game);
+                LaunchOptions.Apply(args.Game, Report);   // 1.4-11
             }
             catch (Exception e) { Report.Line("Game launch preparation: " + e.Message); }
         }
 
-        public override void OnGameStartupCancelled(OnGameStartupCancelledEventArgs args) { GameSettings.Revert(); }
+        public override void OnGameStartupCancelled(OnGameStartupCancelledEventArgs args) { GameSettings.Revert(); LaunchOptions.Undo(Report); Application.Current?.Dispatcher.BeginInvoke(new Action(() => LaunchSplash.Hide())); }
 
         public override void OnGameSelected(OnGameSelectedEventArgs args)
         {
@@ -431,19 +452,25 @@ namespace ConsoleHub
             catch (Exception e) { Report.Line("Game launch (2.0): " + e.Message); }
             runningGames++;
             runningGame = args.Game; runningPid = args.StartedProcessId;
+            LaunchSplash.GamePid = args.StartedProcessId;   // 1.4-9
+            LaunchOptions.Undo(Report);   // 1.4-11: the game has its arguments and variables now
+            HealthCheck.WatchExit(args.StartedProcessId, args.Game);   // 1.4-10
             sleepGuard?.GameStarted();
             MusicPlayer.Current?.SetGameRunning(true);
             pad?.ResetMode();
+            Native.ForgetGameWindow();   // 1.3-11: no window of an earlier game as fallback
             Report.Line($"Game started: {args.Game?.Name} (PID {args.StartedProcessId})");
         }
 
         public override void OnGameStopped(OnGameStoppedEventArgs args)
         {
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() => LaunchSplash.Hide(true)));   // 1.4-9
             runningGames = Math.Max(0, runningGames - 1);
             if (runningGame?.Id == args.Game?.Id) { runningGame = null; runningPid = 0; pausePid = 0; }
             sleepGuard?.GameStopped();
             if (runningGames == 0) MusicPlayer.Current?.SetGameRunning(false);
             Report.Line($"Game ended: {args.Game?.Name} after {args.ElapsedSeconds}s");
+            HeldGuard.Arm("game ended");   // 1.3-10: the button that quit the game must not start it again
             // N11: the quick menu must not stay open (topmost, with "Quit game"/"Resume" rows) after the game has gone
             if (runningGames == 0) Application.Current?.Dispatcher?.BeginInvoke(new Action(() => { try { if (menu?.IsOpen == true) menu.Close(false); } catch { } }));
             // 3.2: each step on its own - an error must not prevent restoring display/power plan
@@ -462,6 +489,8 @@ namespace ConsoleHub
                 if (sec < 60 || args.Game == null) return;
                 var dur = sec >= 3600 ? $"{sec / 3600} h {sec % 3600 / 60} min" : $"{sec / 60} min";
                 var text = args.Game.Name + " · " + L.T("played ") + dur;
+                var total = (long)args.Game.Playtime;   // 1.4-2: total play time (Playnite has added this session already)
+                if (total > sec) text += " · " + L.T("total ") + (total >= 3600 ? $"{total / 3600} h" : $"{total / 60} min");
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => Toast.Info(L.T("Session ended"), text, "\uE916")));
             });
             Each("Save", () => SaveBackup.Current?.AfterGame(args.Game));
@@ -586,6 +615,7 @@ namespace ConsoleHub
                 case "settings": HubPanels.Settings(); break;
                 case "status": HubPanels.Status(); break;
                 case "random": SelectRandomGame(); break;
+                case "hotkeys": Hotkeys.Show(runningGame, null); break;   // 1.5-2
             }
         }
 
@@ -713,6 +743,7 @@ namespace ConsoleHub
                             case "list": Library.PickList(); break;
                             case "bigart": BigArt.Open(PlayniteApi); break;
                             case "saver": Screensaver.Show(); break;
+                            case "hotkeys": Hotkeys.Show(runningGame, null); break;   // 1.5-2 test: legend sheet (running game or Settings view)
                             case "boot": BootIntro.Play(() => Phase ?? "Test", () => true, null); break;
                             case "main": Worlds.ShowMainMenu(); break;
                             case "setup": Setup.Open(); break;   // P2: dev/test
@@ -735,6 +766,17 @@ namespace ConsoleHub
                                 break;
                             case "close": HubOverlay.Close(); break;
                             case "dupes": Duplicates.Current?.AskNext(); break;
+                            case "launchopts":   // 1.4-11 test: set launch options of the selected game (same path as the editor), log the play action
+                                {
+                                    var lg = PlayniteApi.MainView.SelectedGames?.FirstOrDefault(); if (lg == null) break;
+                                    Func<string> act = () => { var a = PlayniteApi.Database.Games[lg.Id]?.GameActions?.FirstOrDefault(x => x.IsPlayAction); return a == null ? "(none)" : $"{a.Type} args='{a.Arguments}' additional='{a.AdditionalArguments}' override={a.OverrideDefaultArgs}"; };
+                                    var before = act();
+                                    var err = LaunchOptions.Set(PlayniteApi, lg, args.Arguments.Length > 2 ? Uri.UnescapeDataString(args.Arguments[2]) : "", Report);
+                                    Report.Line($"Launch options test {lg.Name}: {err ?? "ok"} | before {before} | after {act()}");
+                                    break;
+                                }
+                            case "splash":   // 1.4-9 test: launch screen for the selected game without starting it (hides after 25 s)
+                                { var sg = PlayniteApi.MainView.SelectedGames?.FirstOrDefault(); if (sg != null) { LaunchSplash.Rep = Report; LaunchSplash.Show(PlayniteApi, sg); } else LaunchSplash.Hide(); break; }
                             case "toast": Toast.Info("Test", L.T("Notification works")); break;
                             case "statsyear": Stats.Open(3); break;
                             case "pad":

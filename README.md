@@ -89,13 +89,14 @@ even in a game: volume, performance, screenshot, close game, back to Lumen.
 ### And more
 | | |
 |---|---|
-| 🔁 **Recompilation world** | native PC ports of console games from Quiver, RecompLauncher or Longshot |
+| 🔁 **Recompilation world** | native PC ports of console games from Quiver, RecompLauncher or Longshot – with update notices, mods/saves folders and a check for the game file a port needs |
 | 📺 **Apps world** | YouTube (TV interface), Twitch, Discord and other web apps fullscreen in Edge, plus PC launchers – all with the pad |
-| 💾 **Save backups** | after every game, with versions (emulator saves; PC games via the free tool Ludusavi) |
+| 💾 **Save backups** | after every game, with versions (emulator saves, recompilation saves and mods; PC games via the free tool Ludusavi) – optionally into your OneDrive / Dropbox / Syncthing folder |
 | 🏆 **Achievements & stats** | achievements, play time, "Continue" for your last game, year in review |
 | 🎵 **Atmosphere** | shelf music per console, generated UI sounds, screensaver, Discord status |
-| 🎮 **Input** | Xbox and PlayStation pads, mouse (right-click = back) and keyboard |
-| 🌍 **Languages** | 12 in the repository (1.1.0): English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 – release 1.0.0: English and German |
+| 🎮 **Input** | Xbox and PlayStation pads (PlayStation button symbols, Ⓐ/Ⓑ swap), mouse (right-click = back) and keyboard |
+| ♿ **Accessibility** | text size, high contrast, larger focus ring, reduced motion, sound cues |
+| 🌍 **Languages** | 12: English, Deutsch, Español, Français, Português (Brasil), Italiano, Polski, Русский, Türkçe, 简体中文, 日本語, 한국어 |
 
 <p align="center">
   <img src="docs/images/setup.jpg" alt="First-boot setup" width="80%"><br>

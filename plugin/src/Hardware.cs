@@ -148,7 +148,7 @@ namespace ConsoleHub
         {
             var isConsole = kind.StartsWith("console:");
             var key = isConsole ? kind.Substring(8) : kind;
-            var file = isConsole ? ConsoleFile(key) : FileFor("_hub", key);
+            var file = SafeMode.Active ? null : isConsole ? ConsoleFile(key) : FileFor("_hub", key);   // 1.5-9: safe start = built-in shapes only
             if (file != null)
             {
                 try { var o = FromFile(file, info); if (o != null) { o.FromFile = true; return o; } }
@@ -243,7 +243,7 @@ namespace ConsoleHub
         /// <summary>Read all console/hub STL/OBJ models once in the background (called when the main menu is first shown).</summary>
         public static void WarmFiles()
         {
-            if (System.Threading.Interlocked.Exchange(ref warmed, 1) == 1) return;
+            if (SafeMode.Active || System.Threading.Interlocked.Exchange(ref warmed, 1) == 1) return;
             System.Threading.Tasks.Task.Run(() =>
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew(); int n = 0;

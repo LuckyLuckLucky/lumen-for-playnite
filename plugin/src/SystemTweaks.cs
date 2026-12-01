@@ -212,7 +212,7 @@ namespace ConsoleHub
             CrashGuard.Mark(s => { s.Display = false; s.Hdr = -1; s.Audio = null; });
         }
 
-        public static void Edit(Game g)
+        public static void Edit(Game g, bool launchRow = false)
         {
             var e = Get(g) ?? new Entry();
             var modes = Display.Modes();
@@ -240,6 +240,21 @@ namespace ConsoleHub
                 Adjust = d => { ai = (ai + d + outs.Count + 1) % (outs.Count + 1); HubOverlay.Update(audio, ai == 0 ? L.T("like Windows") : outs[ai - 1].Name); }
             };
             items.Add(audio);
+            OverlayItem opts = null;   // 1.4-11
+            opts = new OverlayItem
+            {
+                Icon = "\uE756", Text = L.T("Launch options"), Value = LaunchOptions.Get(g) ?? L.T("none"),
+                Sub = L.T("NAME=value %command% arguments – saved right away"),
+                Invoke = () =>
+                {
+                    LaunchOptions.Edit(HubPanels.Api, g, v => HubOverlay.Update(opts, v ?? L.T("none")));
+                    // the text dialog's Ⓑ also reaches this screen - Ⓑ must go back exactly one level, so reopen it on this row
+                    var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+                    t.Tick += (s2, e2) => { t.Stop(); if (!HubOverlay.IsOpen) Edit(g, launchRow: true); };
+                    t.Start();
+                }
+            };
+            items.Add(opts);
             items.Add(new OverlayItem
             {
                 Icon = "", Text = "Speichern",
@@ -251,7 +266,7 @@ namespace ConsoleHub
                     HubOverlay.Close(); Toast.Info(L.T("Saved"), g.Name + L.T(": applies from the next launch"), "");
                 }
             });
-            HubOverlay.Show(L.T("Settings for this game"), items, OverlayLayout.Center, g.Name + L.T(" · ◀ ▶ change. Applied at launch and reverted on exit."));
+            HubOverlay.Show(L.T("Settings for this game"), items, OverlayLayout.Center, g.Name + L.T(" · ◀ ▶ change. Applied at launch and reverted on exit."), select: launchRow ? items.IndexOf(opts) : -1);
         }
     }
 

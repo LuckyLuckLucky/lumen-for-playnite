@@ -71,7 +71,7 @@
                                     </Grid>
                                 </StackPanel>
                         </Border>
-                        <Border x:Name="Ring" CornerRadius="22" Margin="-3" BorderThickness="2" Opacity="0"
+                        <Border x:Name="Ring" CornerRadius="22" Margin="{DynamicResource LumenRingMarginThin}" BorderThickness="{DynamicResource LumenRingThin}" Opacity="0"
                                 BorderBrush="{DynamicResource PillSelectedBrush}" />
                     </Grid>
                     <ControlTemplate.Triggers>

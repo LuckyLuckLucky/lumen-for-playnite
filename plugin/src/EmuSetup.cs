@@ -137,6 +137,10 @@ namespace ConsoleHub
                 back();
             }));
             b.Add((L.T("Open folder"), () => { OpenFolder(en.Dir); back(); }));
+            var patches = EmuTools.PatchFolder(en.Emu.Name, en.Dir);
+            if (patches != null) b.Add((L.T("Open patches folder"), () => { HubPanels.Rep?.Line($"Patches folder opened ({en.Emu.Name}): {patches}"); OpenFolder(patches); back(); }));
+            var cache = EmuTools.CacheOf(en.Emu.Name, en.Dir);
+            if (cache.Files > 0) b.Add((L.T("Clear shader cache") + " (" + EmuInstaller.Mb(cache.Bytes) + ")", () => ClearCache(en, cache, back)));
             var hasBackup = false;
             try { hasBackup = Directory.EnumerateFiles(en.Dir, "*" + EmuConfig.BackupExt, SearchOption.AllDirectories).Any(); } catch { }
             if (hasBackup) b.Add((L.T("Undo Lumen's settings"), () =>
@@ -147,6 +151,33 @@ namespace ConsoleHub
             }));
             var ver = ""; try { var v = Path.Combine(en.Dir, ".installed-version"); if (File.Exists(v)) ver = L.T("Installed by Lumen: ") + File.ReadAllText(v).Trim() + ". "; } catch { }
             Choose(en.Emu.Name, ver + (EmuConfig.Has(en.Emu.Name) ? L.T("“Set up again” sets fullscreen, controller and folders; your old settings files are backed up first.") : en.Dir), back, b.ToArray());
+        }
+
+        private static void ClearCache(Entry en, EmuTools.Cache cache, Action back)
+        {
+            var run = EmuTools.Running(en.Dir);
+            if (run != null)
+            {
+                HubSound.Play("edge", 0.4);
+                Toast.Info(L.T($"Close {en.Emu.Name} first"), L.T("The shader cache is in use while it runs"), "");
+                FoundMenu(en, back);
+                return;
+            }
+            Action me = () => FoundMenu(en, back);
+            Choose(L.T("Clear shader cache?"),
+                   L.T($"{cache.Files} files ({EmuInstaller.Mb(cache.Bytes)}) go to the Recycle Bin.") + "\n"
+                   + L.T($"{en.Emu.Name} builds the cache again while you play – the first minutes of a game may stutter.") + "\n"
+                   + L.T("Saves, settings and patches are not touched."),
+                   me,
+                   (L.T("Clear"), () =>
+                   {
+                       var failed = 0;
+                       try { failed = EmuTools.Clear(en.Emu.Name, cache); } catch (Exception e) { failed = 1; HubPanels.Rep?.Line($"Shader cache ({en.Emu.Name}): {e.Message}"); }
+                       Toast.Info(failed == 0 ? L.T("Shader cache cleared") : L.T("Not everything worked"),
+                                  failed == 0 ? en.Emu.Name + " · " + EmuInstaller.Mb(cache.Bytes) : L.T("Details are in the log"), "");
+                       back();
+                   }),
+                   (L.T("Cancel"), me));
         }
 
         private static string Notes() => EmuConfig.LastNotes.Count > 0 ? string.Join(" · ", EmuConfig.LastNotes.Select(n => L.T(n))) : null;

@@ -109,7 +109,7 @@ namespace ConsoleHub
                     items.Add(new OverlayItem
                     {
                         ImageUrl = i.Icon, Text = i.Name, Sub = i.Desc,
-                        Value = (i.Percent < 100 ? $"{i.Percent:0.#} %" : "") + (grp && i.When > DateTime.MinValue ? "  " + i.When.ToString("dd.MM.yy") : ""),
+                        Value = (grp ? "✓ " : "") + (i.Percent < 100 ? $"{i.Percent:0.#} %" : "") + (grp && i.When > DateTime.MinValue ? "  " + i.When.ToString("dd.MM.yy") : ""),   // 1.3-4: ✓ = unlocked, not colour alone
                         ValueBrush = grp ? HubOverlay.GoodBrush : HubOverlay.DimBrush
                     });
             }
@@ -121,46 +121,71 @@ namespace ConsoleHub
     internal class AchievementWatcher
     {
         private readonly LocalAchievements local;
+        private readonly MoreData more;
         private DispatcherTimer timer;
         private Game game;
         private HashSet<string> known;
-        private bool busy;
+        private bool busy, online;
 
-        public AchievementWatcher(LocalAchievements local) { this.local = local; }
+        public AchievementWatcher(LocalAchievements local, MoreData more = null) { this.local = local; this.more = more; }
 
         public void Start(Game g)
         {
             Stop();
-            if (g == null || g.PluginId != Guid.Empty || !HubSettings.Current.AchievementToast) return;
+            if (g == null || !HubSettings.Current.AchievementToast) return;
             var a = MoreData.ReadAch(g.Id);
             if (a == null) return;
+            // 1.3 (A-7): online lists (RetroAchievements, owned Steam games) are re-read from the service once a minute;
+            // local save data every 6 s as before (only for games Lumen/Playnite added itself)
+            online = more != null && ((a.Source == "RetroAchievements" && a.RaId > 0) || (a.Source == "Steam" && !string.IsNullOrEmpty(a.AppId)));
+            if (!online && !LocalAchievements.Eligible(g)) return;
             game = g;
             known = new HashSet<string>(a.Items.Where(i => i.Unlocked).Select(i => i.Name));
-            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            // 1.3 (A-8): snapshot at launch - one silent read first, so unlocks made elsewhere since the last pass never pop up as "new"
+            Check(silent: true);
+            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(online ? 60 : 6) };
             timer.Tick += (s, e) => Check();
             timer.Start();
         }
 
-        public void Stop() { timer?.Stop(); timer = null; game = null; }
-
-        private void Check()
+        /// <summary>1.3 (A-8): game ended - one final read so unlocks from the last minute still get their toast.</summary>
+        public void Stop()
         {
-            if (busy || game == null) return;
-            busy = true;
-            var g = game;
+            timer?.Stop(); timer = null;
+            if (game != null && known != null) Check(final: true);
+            game = null;
+        }
+
+        private void Check(bool silent = false, bool final = false)
+        {
+            var g = game; var seen = known; var isOnline = online;
+            if (g == null || seen == null) return;
+            if (!final) { if (busy) return; busy = true; }
             System.Threading.Tasks.Task.Run(() =>
             {
                 try
                 {
-                    local.Build(g);
-                    var a = MoreData.ReadAch(g.Id);
-                    var fresh = a?.Items.Where(i => i.Unlocked && !known.Contains(i.Name)).ToList() ?? new List<MoreData.AchItem>();
-                    foreach (var f in fresh) known.Add(f.Name);
-                    if (fresh.Count > 0)
-                        Application.Current.Dispatcher.BeginInvoke(new Action(() => { foreach (var f in fresh.Take(3)) Toast.Show(f, a.Items.Count(i => i.Unlocked), a.Items.Count); }));
+                    MoreData.AchSet a;
+                    List<MoreData.AchItem> fresh;
+                    lock (seen)   // never two reads of one list at once (the final read may overlap a running tick)
+                    {
+                        if (isOnline) more.RefreshOne(g); else local.Build(g);
+                        a = MoreData.ReadAch(g.Id);
+                        fresh = a?.Items.Where(i => i.Unlocked && !seen.Contains(i.Name)).ToList() ?? new List<MoreData.AchItem>();
+                        foreach (var f in fresh) seen.Add(f.Name);
+                    }
+                    if (silent || fresh.Count == 0) return;
+                    int got = a.Items.Count(i => i.Unlocked), total = a.Items.Count;
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        // a burst (save loaded, final read after a long offline stretch) = one summary instead of a toast wall
+                        if (fresh.Count >= 3) Toast.Info(L.T($"{fresh.Count} achievements unlocked"), g.Name + $"  ·  {got}/{total}", "\uE734");
+                        else foreach (var f in fresh) Toast.Show(f, got, total);
+                        if (total > 0 && got == total) Toast.Info(L.T("Mastered!"), L.T($"All {total} achievements in {g.Name}"), "\uE735");
+                    }));
                 }
                 catch { }
-                finally { busy = false; }
+                finally { if (!final) busy = false; }
             });
         }
     }
@@ -174,11 +199,12 @@ namespace ConsoleHub
         private static bool showing;
 
         public static void Show(MoreData.AchItem a, int got, int total) =>
-            Enqueue(() => Pop("", L.T("Achievement unlocked"), a.Name, $"{a.Desc}  ·  {got}/{total}" + (a.Percent < 100 ? L.T($"  ·  {a.Percent:0.#} % of players") : ""), a.Icon, true));
+            Enqueue(() => Pop("\uE735", L.T("Achievement unlocked"), a.Name, $"{a.Desc}  ·  {got}/{total}" + (a.Percent < 100 ? L.T($"  ·  {a.Percent:0.#} % of players") : ""), a.Icon, true));
 
         public static void Info(string title, string text, string icon = "") => Enqueue(() => Pop(icon, title, text, null, null, false));
 
-        private static void Enqueue(Action a) { queue.Enqueue(a); if (!showing) Next(); }
+        internal static DateTime LastAt;   // 1.3-7: last message asked for (error sound cue skips when the caller showed one)
+        private static void Enqueue(Action a) { LastAt = DateTime.Now; queue.Enqueue(a); if (!showing) Next(); }
         private static void Next() { if (queue.Count == 0) { showing = false; return; } showing = true; queue.Dequeue()(); }
 
         private static void Pop(string glyph, string head, string title, string sub, string iconUrl, bool sound)
@@ -218,7 +244,7 @@ namespace ConsoleHub
             w.Show();
             if (sound) HubSound.Play("achievement", 0.6);
             else if (!overGame) HubSound.Play("notify", 0.35);   // 4.0 S5g: info toasts chime softly (never over a running game)
-            var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5.5) };
+            var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };   // 1.3 (A-8): queue, one at a time, ~4 s each
             t2.Tick += (s, e) =>
             {
                 t2.Stop();

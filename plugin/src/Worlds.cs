@@ -303,6 +303,9 @@ namespace ConsoleHub
             var s = HubSettings.Current;
             s.LastWorld = world;
             if (console != null) s.LastConsole = console;
+            // the list tab is shared by all worlds: a list that is empty here (e.g. "Updates" left in Recompilation) would leave the
+            // shelf without games and Playnite puts focus on its top bar -> start on "All" instead
+            if (s.LastList != "all") { var counts = Library.Counts(); if (!counts.TryGetValue(s.LastList ?? "", out var n) || n == 0) s.LastList = "all"; }
             HubSettings.Save();
             ShelfControl.Current?.CloseDetails();
             t0 = sw.ElapsedMilliseconds;
@@ -394,7 +397,7 @@ namespace ConsoleHub
             var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
             var back = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent };
             var key = new Border { CornerRadius = new CornerRadius(22.5), Width = 45, Height = 45, Background = Tokens.Brush(Tokens.White(0x1A)), Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };
-            key.Child = new TextBlock { Text = "B", FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = HubOverlay.TextBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            key.Child = new TextBlock { Text = Hints.Cap("B"), Tag = Hints.Tagged("B"), FontSize = 18, FontWeight = FontWeights.ExtraBold, Foreground = HubOverlay.TextBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             back.Children.Add(key);
             crumb.VerticalAlignment = VerticalAlignment.Center; crumb.Foreground = HubOverlay.TextBrush;
             back.Children.Add(crumb);

@@ -62,7 +62,7 @@
                                 Opacity="0.18" IsHitTestVisible="False" />
 
                         <!-- Fokusrahmen liegt INNERHALB der Kachel -> wird nie abgeschnitten -->
-                        <Border x:Name="FocusFrame" Opacity="0" CornerRadius="{StaticResource CardRadius}" BorderThickness="3.5"
+                        <Border x:Name="FocusFrame" Opacity="0" CornerRadius="{StaticResource CardRadius}" BorderThickness="{DynamicResource LumenRingFrame}"
                                 BorderBrush="{DynamicResource SelectionBrush}" IsHitTestVisible="False" />
                         <Border x:Name="HoverFrame" Opacity="0" CornerRadius="{StaticResource CardRadius}" BorderThickness="2.5"
                                 BorderBrush="{DynamicResource GlyphLightBrush}" IsHitTestVisible="False" />

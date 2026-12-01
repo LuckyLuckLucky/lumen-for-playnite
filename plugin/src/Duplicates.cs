@@ -128,6 +128,25 @@ namespace ConsoleHub
                     }
                 });
             }
+            // 1.4-7: hide instead of remove (entry, play time and files stay; the shelves skip hidden games)
+            items.Add(OverlayItem.H(L.T("Or only hide one from the lists")));
+            foreach (var g in grp)
+            {
+                var gg = g;
+                items.Add(new OverlayItem
+                {
+                    Icon = "\uED1A", Text = L.T($"Hide “{g.Name}”"),
+                    Sub = L.T("Stays in the library with its play time – only no longer shown"),
+                    Invoke = () =>
+                    {
+                        var cur = api.Database.Games[gg.Id];
+                        if (cur != null && !cur.Hidden) { cur.Hidden = true; api.Database.Games.Update(cur); }
+                        Decide(key, "hidden " + gg.Id);
+                        rep.Line($"Duplicate hidden (stays in the library): {gg.Name} [{gg.Id}]");
+                        HubOverlay.Close(); AskNext(after);
+                    }
+                });
+            }
             items.Add(new OverlayItem { Icon = "", Text = L.T("Keep all"), Invoke = () => { Decide(key, "keep"); HubOverlay.Close(); AskNext(after); } });
             items.Add(new OverlayItem { Icon = "", Text = L.T("Ask later"), Invoke = () => { HubOverlay.Close(); after?.Invoke(); } });
             HubOverlay.Show(L.T("Duplicate game found"), items, OverlayLayout.Center,

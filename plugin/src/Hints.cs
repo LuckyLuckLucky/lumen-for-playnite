@@ -27,6 +27,31 @@ namespace ConsoleHub
             { "Ⓐ", "A" }, { "Ⓑ", "B" }, { "Ⓧ", "X" }, { "Ⓨ", "Y" }, { "◀ ▶", "◀▶" }, { "◀▶", "◀▶" }, { "▲ ▼", "▲▼" }, { "☰", "☰" }, { "LB", "LB" }, { "RB", "RB" }, { "LT", "LT" }, { "RT", "RT" }
         };
 
+        /// <summary>1.3-2: the cap shows the physical button - with "Swap Ⓐ/Ⓑ" on, the confirm prompt "A" is drawn as B and back as A.</summary>
+        internal static string Cap(string key) => Glyph(!HubSettings.Current.SwapAB ? key : key == "A" ? "B" : key == "B" ? "A" : key);
+
+        /// <summary>1.5-11: button symbols - "playstation" draws ✕ ○ □ △ / L1 R1 L2 R2 L3 R3 instead of the Xbox letters.</summary>
+        private static readonly Dictionary<string, string> Ps = new Dictionary<string, string>
+        { { "A", "✕" }, { "B", "○" }, { "X", "□" }, { "Y", "△" }, { "LB", "L1" }, { "RB", "R1" }, { "LT", "L2" }, { "RT", "R2" }, { "LS", "L3" }, { "RS", "R3" } };
+        internal static string Glyph(string key) => HubSettings.Current.PadGlyphs == "playstation" && key != null && Ps.TryGetValue(key, out var g) ? g : key;
+
+        /// <summary>1.3-2: marks a cap that shows A or B so <see cref="Recap"/> can redraw it when the switch changes.</summary>
+        internal sealed class CapTag { public string Key; }
+        internal static object Tagged(string key) => key != null && Ps.ContainsKey(key) ? new CapTag { Key = key } : null;
+
+        /// <summary>1.3-2: redraws every A/B cap in all open windows (screens already on show when "Swap Ⓐ/Ⓑ" is switched).</summary>
+        internal static void Recap()
+        {
+            foreach (Window w in Application.Current.Windows) Walk(w);
+        }
+
+        private static void Walk(DependencyObject d)
+        {
+            if (d is TextBlock tb && tb.Tag is CapTag t) tb.Text = Cap(t.Key);
+            var n = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetChildrenCount(d) : 0;
+            for (var i = 0; i < n; i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+
         public static List<Hint> Parse(string footer)
         {
             var list = new List<Hint>();
@@ -68,7 +93,7 @@ namespace ConsoleHub
                 {
                     MinWidth = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = CapBg, Padding = new Thickness(h.Key.Length > 1 ? 7 : 0, 0, h.Key.Length > 1 ? 7 : 0, 0),
                     Margin = new Thickness(0, 0, 10, 0),
-                    Child = new TextBlock { Text = h.Key, FontSize = h.Key.Length > 1 ? 13 : 16, FontWeight = FontWeights.Bold, Foreground = CapFg, FontFamily = HubOverlay.Display, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                    Child = new TextBlock { Text = Cap(h.Key), Tag = Tagged(h.Key), FontSize = h.Key.Length > 1 ? 13 : 16, FontWeight = FontWeights.Bold, Foreground = CapFg, FontFamily = HubOverlay.Display, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
                 };
                 sp.Children.Add(cap);
             }

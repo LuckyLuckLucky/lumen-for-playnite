@@ -16,7 +16,7 @@
                         <Ellipse x:Name="Bg" Fill="{TemplateBinding Background}" />
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <!-- R7: neutral focus ring (no accent glow) -->
-                        <Ellipse x:Name="Ring" Margin="-5" StrokeThickness="3" Stroke="{DynamicResource SelectionBrush}" Opacity="0" />
+                        <Ellipse x:Name="Ring" Margin="{DynamicResource LumenRingMargin}" StrokeThickness="{DynamicResource LumenRingStroke}" Stroke="{DynamicResource SelectionBrush}" Opacity="0" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsFocused" Value="True">

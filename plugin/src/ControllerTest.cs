@@ -77,12 +77,14 @@ namespace ConsoleHub
                 var on = (g.wButtons & kv.Key) != 0;
                 kv.Value.Background = on ? HubOverlay.PillBrush : Tokens.Brush(Tokens.White(0x14));
                 ((TextBlock)kv.Value.Child).Foreground = on ? HubOverlay.PillTextBrush : HubOverlay.TextBrush;
+                ((TextBlock)kv.Value.Child).FontWeight = on ? FontWeights.Bold : FontWeights.Normal;   // 1.3-4: pressed is not colour alone
+                kv.Value.BorderThickness = new Thickness(on ? 3 : 0); kv.Value.BorderBrush = HubOverlay.TextBrush;
             }
             Place(dotL, g.sThumbLX, g.sThumbLY); Place(dotR, g.sThumbRX, g.sThumbRY);
             trigL.Width = 4 + 116 * g.bLeftTrigger / 255.0; trigR.Width = 4 + 116 * g.bRightTrigger / 255.0;
             raw.Text = $"buttons 0x{g.wButtons:X4}   LS {g.sThumbLX,6} {g.sThumbLY,6}   RS {g.sThumbRX,6} {g.sThumbRY,6}   LT {g.bLeftTrigger,3}   RT {g.bRightTrigger,3}";
             // hold Ⓑ to leave (a short Ⓑ is just shown like every other button)
-            if ((g.wButtons & Native.B) != 0)
+            if ((Gamepad.Logical(g.wButtons) & Native.B) != 0)   // 1.3-2: "hold Ⓑ" = the back button of the chosen layout
             {
                 if (bSince == DateTime.MaxValue) bSince = DateTime.Now;
                 else if ((DateTime.Now - bSince).TotalMilliseconds > 1000) { bSince = DateTime.MaxValue; timer.Stop(); HubOverlay.Close(); HubPanels.ReopenSettings(L.T("Controller test")); }

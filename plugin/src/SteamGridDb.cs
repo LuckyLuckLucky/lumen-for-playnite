@@ -36,6 +36,9 @@ namespace ConsoleHub
             if (string.IsNullOrWhiteSpace(key)) { rep.Line("SteamGridDB: no key in Konten.json – logos/hero images off"); return; }
             var tried = File.Exists(ledger) ? File.ReadAllLines(ledger).Select(l => l.Split('|')).Where(p => p.Length == 2).GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.Last()[1]) : new Dictionary<string, string>();
             int logos = 0, heroes = 0, covers = 0;
+            // 1.3 (L-5): misses per kind (logo / hero / cover / no SGDB match), 7 d -> 30 d. Before: one 14-day mark only while the
+            // logo was missing - a game with logo but no hero was searched again on every run.
+            var kinds = new RetryLedger(Path.GetDirectoryName(ledger), "steamgriddb");
             foreach (var g in api.Database.Games.Where(x => !x.Hidden && !(x.Platforms?.Any(p => p.Name == "Apps") ?? false) && !(x.GameId ?? "").StartsWith(Apps.GameIdPrefix)).ToList())
             {
                 if (stop.IsCancellationRequested) break;
@@ -45,10 +48,18 @@ namespace ConsoleHub
                 var needCover = GameMedia.Full(g.CoverImage) == null;
                 if (!needLogo && !needHero && !needCover) continue;
                 if (tried.TryGetValue(g.Id.ToString(), out var when) && DateTime.TryParseExact(when, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var d) && (DateTime.Now - d).TotalDays < 14) continue;
+                var gid = g.Id.ToString();
+                if (tried.TryGetValue(gid, out var mark) && mark == "retry") { kinds.Hit("match:" + gid); kinds.Hit("logo:" + gid); kinds.Hit("hero:" + gid); kinds.Hit("cover:" + gid); }   // R4 rename
+                needLogo = needLogo && kinds.Due("logo:" + gid, RecompInfo.SearchName(g));
+                needHero = needHero && kinds.Due("hero:" + gid, RecompInfo.SearchName(g));
+                needCover = needCover && kinds.Due("cover:" + gid, RecompInfo.SearchName(g));
+                if (!needLogo && !needHero && !needCover) continue;
+                if (!kinds.Due("match:" + gid, RecompInfo.SearchName(g))) continue;
                 try
                 {
                     var id = GameId(g);
-                    if (id == null) { File.AppendAllText(ledger, $"{g.Id}|{DateTime.Now:yyyyMMdd}\r\n"); continue; }
+                    if (id == null) { kinds.Miss("match:" + gid, RecompInfo.SearchName(g)); continue; }
+                    kinds.Hit("match:" + gid);
                     if (needLogo)
                     {
                         var url = First($"/logos/game/{id}?types=static&mimes=image/png");
@@ -82,12 +93,16 @@ namespace ConsoleHub
                             try { File.Delete(tmp); } catch { }
                         }
                     }
-                    if (GameMedia.Logo(g) == null) File.AppendAllText(ledger, $"{g.Id}|{DateTime.Now:yyyyMMdd}\r\n");
+                    if (needLogo) { if (GameMedia.Logo(g) == null) kinds.Miss("logo:" + gid, RecompInfo.SearchName(g)); else kinds.Hit("logo:" + gid); }
+                    var g2 = api.Database.Games[g.Id] ?? g;
+                    if (needHero) { if (GameMedia.Background(g2) == null) kinds.Miss("hero:" + gid, RecompInfo.SearchName(g)); else kinds.Hit("hero:" + gid); }
+                    if (needCover) { if (GameMedia.Full(g2.CoverImage) == null) kinds.Miss("cover:" + gid, RecompInfo.SearchName(g)); else kinds.Hit("cover:" + gid); }
                 }
                 catch (Exception e) { rep.Line($"SteamGridDB {g.Name}: {e.Message}"); }
                 Thread.Sleep(350);
             }
-            if (logos + heroes + covers > 0) rep.Line($"SteamGridDB: {logos} logos, {heroes} hero images, {covers} covers loaded");
+            kinds.Save();
+            rep.Line($"SteamGridDB: {logos} logos, {heroes} hero images, {covers} covers loaded, {kinds.Skipped} lookups waiting for their retry date");
         }
 
         private string GameId(Game g)
@@ -99,7 +114,7 @@ namespace ConsoleHub
                 if (d != null) return Convert.ToString(d["id"]);
             }
             // R4: search without region/revision tags; take the first hit only if its name is close to ours (no wrong logos)
-            var q = System.Text.RegularExpressions.Regex.Replace(g.Name, @"\s*[\(\[][^\)\]]*[\)\]]", "").Trim();
+            var q = System.Text.RegularExpressions.Regex.Replace(RecompInfo.SearchName(g) ?? "", @"\s*[\(\[][^\)\]]*[\)\]]", "").Trim();
             if (q.Length == 0) q = g.Name;
             var s = Get("/search/autocomplete/" + Uri.EscapeDataString(q));
             var list = (s?["data"] as IEnumerable)?.OfType<Dictionary<string, object>>().ToList();

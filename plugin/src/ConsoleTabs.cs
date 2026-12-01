@@ -27,7 +27,7 @@ namespace ConsoleHub
         private readonly Reporter rep;
 
         /// <summary>Selection in the "Console" dropdown (2.0): All, PC, per console, Apps – only with installed games.</summary>
-        public class Choice { public Guid Id; public string Name; public FilterPresetSettings Settings; public int Count; public string Short; }
+        public class Choice { public Guid Id; public string Name; public FilterPresetSettings Settings; public int Count; public string Short; public string Key; }   // 1.3: Key = PlatformInfo key (models)
         public static List<Choice> Choices = new List<Choice>();
         public static event Action ChoicesChanged;
 
@@ -89,7 +89,7 @@ namespace ConsoleHub
                         cs.Library = new IdItemFilterItemProperties(new List<Guid> { Guid.Empty });
                         Upsert(id, c.info.Short, visible, cs, SortOrder.Name, SortOrderDirection.Ascending);
                         order.Add(id);
-                        if (visible) choices.Add(new Choice { Id = id, Name = c.info.Short, Short = c.info.Short, Settings = cs, Count = CountConsole(c.ids) });
+                        if (visible) choices.Add(new Choice { Id = id, Name = c.info.Short, Short = c.info.Short, Settings = cs, Count = CountConsole(c.ids), Key = c.info.Key });
                     }
 
                     // hide earlier group tabs (they are kept -> reversible)

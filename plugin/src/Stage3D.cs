@@ -346,7 +346,7 @@ namespace ConsoleHub
                 var x = Math.Sign(d) * (a <= 1 ? a * Step : Step + (a - 1) * Step * 0.78);
                 var z = 0.9 * (1 - near) - 0.5 * Math.Max(0, a - 1);
                 var rot = Math.Sign(d) * 24 * near;
-                if (i == sel && a < 0.05) { var ramp = Math.Min(1, Math.Max(0, t - 0.6) / 1.5); rot = 18 * Math.Sin(t * 0.7) * ramp; }
+                if (i == sel && a < 0.05 && !HubSettings.Current.ReducedMotion) { var ramp = Math.Min(1, Math.Max(0, t - 0.6) / 1.5); rot = 18 * Math.Sin(t * 0.7) * ramp; }   // 1.3-6: no idle sway with reduced motion
                 if (((b as LazyObj)?.Inner ?? b) is HwObj) scale *= Math.Min(1.0, 1.45 / Math.Max(0.1, b.H));   // scale tall devices (tower, server) down to fit
                 b.Scale.ScaleX = b.Scale.ScaleY = b.Scale.ScaleZ = scale;
                 b.Rot.Angle = rot;

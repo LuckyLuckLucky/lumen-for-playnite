@@ -113,6 +113,18 @@
     <sys:Double x:Key="FontSize">22</sys:Double>
     <sys:Double x:Key="FontSizeLarge">28</sys:Double>
     <sys:Double x:Key="FontSizeHero">64</sys:Double>
+    <!-- 1.3-1 text size: meta line + stat labels of the details view and shelf chips; the Lumen plugin scales Desc/Label/Chip (Settings → Interface → Text size). Stat values stay (already large); the HTML description cannot take a dynamic size. -->
+    <sys:Double x:Key="LumenFontDesc">18</sys:Double>
+    <sys:Double x:Key="LumenFontLabel">16</sys:Double>
+    <sys:Double x:Key="LumenFontStat">23</sys:Double>
+    <sys:Double x:Key="LumenFontChip">19</sys:Double>
+    <!-- 1.3-3 focus rings; the Lumen plugin doubles these (Settings → Large focus ring) -->
+    <Thickness x:Key="LumenRingThin">2</Thickness>
+    <Thickness x:Key="LumenRing">2.5</Thickness>
+    <Thickness x:Key="LumenRingFrame">3.5</Thickness>
+    <sys:Double x:Key="LumenRingStroke">3</sys:Double>
+    <Thickness x:Key="LumenRingMargin">-5</Thickness><!-- ring offset outside the button; doubled too so the gap stays -->
+    <Thickness x:Key="LumenRingMarginThin">-3</Thickness>
 
     <sys:Double x:Key="FilterPanelWidth">340</sys:Double>
     <GridLength x:Key="ProgressWindowWidth">680</GridLength>

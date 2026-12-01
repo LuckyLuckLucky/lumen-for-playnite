@@ -82,6 +82,9 @@ namespace ConsoleHub
             catch { }
         }
 
+        /// <summary>1.3 (L-1): does this console/tab have its own music folder with at least one track?</summary>
+        internal static bool HasTracks(string name) => !string.IsNullOrEmpty(name) && Files(Path.Combine(Root, Safe(name))).Count > 0;
+
         private static string Safe(string n) => string.Concat((n ?? "").Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
 
         public void SetGameRunning(bool running) { gameRunning = running; Application.Current?.Dispatcher.BeginInvoke(new Action(Kick)); }

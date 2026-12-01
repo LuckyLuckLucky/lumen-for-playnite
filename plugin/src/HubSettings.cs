@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Web.Script.Serialization;
@@ -23,7 +23,7 @@ namespace ConsoleHub
         public bool Discord { get; set; } = true;
         public bool SaveBackup { get; set; } = true;
         public string BackupPath { get; set; } = "";                // P1: "" = <Lumen folder>\Saves (LumenPaths.Saves)
-        public int BackupVersions { get; set; } = 10;
+        public int BackupVersions { get; set; } = 1;   // 1.4-6: new installs keep only the latest backup (owner 2026-11-30); saved values stay
         public bool AchievementToast { get; set; } = true;
         public bool PauseOnMenu { get; set; } = true;
         public bool Sounds { get; set; } = true;
@@ -51,6 +51,15 @@ namespace ConsoleHub
         public int StartView { get; set; } = 0;                    // 0 main menu · 1 last world · 2 last console (shelf)
         public bool Clock12h { get; set; } = false;                // clock in the top bars: false = 24 h
         public bool ReducedMotion { get; set; } = false;           // shorter / fewer animations
+        public int RepeatDelayMs { get; set; } = 400;
+        public string PadGlyphs { get; set; } = "xbox";           // 1.5-11: button symbols in Lumen and the theme: "xbox" (A B X Y) or "playstation" (✕ ○ □ △)
+        public bool SwapAB { get; set; } = false;                 // 1.3-2: Nintendo layout - B confirms, A goes back (Lumen, Playnite and all prompts)
+        public bool HighContrast { get; set; } = false;           // 1.3-3: solid dim text, stronger lines/glass, opaque panels
+        public bool LargeFocusRing { get; set; } = false;
+        public bool SoundCues { get; set; } = false;
+        public bool LaunchSplash { get; set; } = true;            // 1.4-9: cover + "Starting …" while a game boots
+        public int AccentPreset { get; set; } = 0;                // 1.4-5: 0 blue · 1 violet · 2 teal · 3 green · 4 amber · 5 rose              // 1.3-7: focus tick per row type + "not possible" sounds also shown as a message         // 1.3-3: focus rings twice as thick, rows get an accent outline
+        public int TextSize { get; set; } = 1;                     // 1.3-1: 0 small · 1 medium · 2 large · 3 extra large (separate from panel scale)              // 1.3-5: held direction repeats after this delay (150-1000 ms)
         public bool HideEmptyConsoles { get; set; } = true;        // console selection lists only systems with games
         public int ScreensaverStyle { get; set; } = 0;             // 0 artwork slideshow · 1 clock only · 2 black (screen dims)
         public bool FpsOverlay { get; set; } = false;              // N5 Dev: frame-rate readout top left

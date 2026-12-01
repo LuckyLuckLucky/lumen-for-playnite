@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.0 – "Helpers"
+1.3 and 1.4 were not released on their own; their changes are part of this release (see below).
+- Recompilation ports: "↑ New version" badge and an "Updates" list, checked once a day against each installed port's latest GitHub release (anonymous, cached, nothing is downloaded); release notes in fullscreen.
+- Recompilation ports: open the mods, textures or saves folder from the game page; their saves and mods are part of the save backup; "Find the game file this port needs" checks which of your own ROMs a port asks for (size + CRC32, nothing downloaded or copied).
+- Emulators: BIOS/firmware checklist per system (present / missing, never ships BIOS), one shortcut legend for RetroArch, "Open patches folder" and "Clear shader cache" per emulator (with confirmation, to the Recycle Bin).
+- Save backups can go to a synced folder (OneDrive, Dropbox, Google Drive, Syncthing or iCloud are detected); sync conflicts are reported.
+- Settings export / import (one JSON file, no accounts); Lumen tells you when a newer public release is out.
+- Safe start: press View + Menu on the boot screen to start without your own 3D models and music (recovery if a file breaks the start).
+- First-run setup asks for the language, then button symbols (Xbox / PlayStation) and an Ⓐ/Ⓑ swap, then the folders.
+
+## 1.4.0 – "Little things"
+- Save backups skip unchanged saves; the game page shows the date of the last backup; "keep only the latest" option.
+- Launch screen with cover and "Starting …" while a game boots; per-game launch options.
+- System health in Status (VC++ runtime, Vulkan, old runtime files bundled with PC games).
+- "New" list for recently added games; duplicates can be hidden instead of removed.
+- Accent colour presets, About → Licences, quitting a game shows the total play time.
+
+## 1.3.0 – "For everyone"
+- Accessibility: text size, high contrast, larger focus ring, reduced motion also for 3D sway and the screensaver, sound cues.
+- Swap Ⓐ and Ⓑ (Nintendo layout) for Lumen, the theme's button hints and Playnite's own confirm/cancel.
+- Better input timing: adjustable repeat delay, no double steps from d-pad + stick, held buttons are not carried over after closing a menu or a game.
+
 ## 1.2.0
 - More stable: fixes for rare crashes and hangs (broken 3D models, cut emulator downloads, offline game drives, long trailer encodes at exit).
 - Safer data: save backups never prune older versions after an incomplete backup, the keys file is kept when unreadable, library checks no longer mark a whole drive as "not installed".

@@ -50,7 +50,7 @@ namespace ConsoleHub
 
         public class App
         {
-            public string Id, Name, Folder, Dir, Exe, Project, Repo, Icon, Original, Source, Launcher, Version, Latest;
+            public string Id, Name, Folder, Dir, Exe, Project, Repo, Icon, Original, Source, Launcher, Version, Latest, Skipped;
             public bool Installed; public List<string> Tags = new List<string>();
             public bool UpdateAvailable => !string.IsNullOrEmpty(Latest) && !string.IsNullOrEmpty(Version) && CompareVersions(Latest, Version) > 0;
         }
@@ -112,7 +112,7 @@ namespace ConsoleHub
             {
                 string S(string k) => a.TryGetValue(k, out var v) ? v as string : null;
                 var app = new App { Name = S("name"), Folder = S("folderName"), Project = S("project"), Repo = S("repository"), Icon = S("appIconUrl"), Source = s.name ?? "Quiver",
-                                    Launcher = Path.Combine(root, Expand(s.launcher) ?? "QuiverLauncher.exe"), Version = S("preferredVersion") };
+                                    Launcher = Path.Combine(root, Expand(s.launcher) ?? "QuiverLauncher.exe"), Version = S("preferredVersion"), Skipped = S("skippedUpdateVersion") };
                 if (string.IsNullOrEmpty(app.Folder) || string.IsNullOrEmpty(app.Name)) continue;
                 app.Id = Prefix + app.Folder;
                 app.Tags = ((a.TryGetValue("tags", out var t) ? t as IEnumerable : null)?.OfType<string>() ?? Enumerable.Empty<string>()).Select(x => x.ToLowerInvariant()).ToList();
@@ -121,9 +121,61 @@ namespace ConsoleHub
                 app.Dir = !string.IsNullOrEmpty(install) && Directory.Exists(install) ? install : Path.Combine(root, "Apps", app.Folder);
                 app.Exe = Directory.Exists(app.Dir) ? BestExe(app) : null;
                 app.Installed = app.Exe != null;
+                if (app.Installed) app.Version = VersionFile(app.Dir) ?? app.Version;   // 1.5-4: Quiver writes the installed release tag to version.txt
                 r.Add(app);
             }
             return r;
+        }
+
+        // 1.5-5: the port's own folders - only names that ports really use, only folders that exist (never guessed paths)
+        private static readonly string[] ModNames = { "mods", "mod_config" };
+        private static readonly string[] TextureNames = { "textures", "texture_packs", "hires_textures", "upscalers" };
+        private static readonly string[] SaveNames = { "saves", "save", "savedata" };
+
+        /// <summary>Portable mode = portable.txt next to the game (N64Recomp/RT64 ports keep saves, mods and settings in their own folder).</summary>
+        internal static bool Portable(string dir) { try { return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "portable.txt")); } catch { return false; } }
+
+        /// <summary>Existing mod / texture / save folders of a port: kind ("mods", "textures", "saves") → paths.</summary>
+        internal static List<KeyValuePair<string, string>> Folders(string dir)
+        {
+            var r = new List<KeyValuePair<string, string>>();
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return r;
+            string[] subs; try { subs = Directory.GetDirectories(dir); } catch { return r; }
+            foreach (var d in subs)
+            {
+                var n = Path.GetFileName(d).ToLowerInvariant();
+                var kind = ModNames.Contains(n) ? "mods" : TextureNames.Contains(n) ? "textures" : SaveNames.Contains(n) || n.EndsWith("_savedata") ? "saves" : null;
+                if (kind != null) r.Add(new KeyValuePair<string, string>(kind, d));
+            }
+            return r;
+        }
+
+        /// <summary>Folders the save backup takes for a port: its save + mod folders, and RecompLauncher's own per-game save folder.</summary>
+        internal static List<string> BackupDirs(Game g, string configFile)
+        {
+            var dirs = Folders(g?.InstallDirectory).Where(f => f.Key != "textures").Select(f => f.Value).ToList();
+            try
+            {
+                var id = g?.GameId ?? "";
+                if (id.StartsWith("rl:"))
+                    foreach (var s in AllSources(configFile).Where(x => x.type == "recomplauncher"))
+                        foreach (var p in (s.paths ?? new List<string>()).Select(Expand))
+                        { var d = Path.Combine(p, "saves", id.Substring(3)); if (Directory.Exists(d)) dirs.Add(d); }
+            }
+            catch { }
+            return dirs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>First line of version.txt / VERSION.txt in the project folder (the release tag Quiver installed), or null.</summary>
+        internal static string VersionFile(string dir)
+        {
+            try
+            {
+                var f = Directory.GetFiles(dir, "version.txt").FirstOrDefault();
+                var v = f != null ? File.ReadLines(f).FirstOrDefault()?.Trim() : null;
+                return string.IsNullOrEmpty(v) || v.Length > 40 ? null : v;
+            }
+            catch { return null; }
         }
 
         private static List<App> ReadRecompLauncher(SourceCfg s)

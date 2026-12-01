@@ -25,6 +25,7 @@ namespace ConsoleHub
         {
             new ListMode { Key = "all", Name = "All", Icon = "", Hint = "alphabetical" },
             new ListMode { Key = "recent", Name = "Zuletzt gespielt", Short = "Recent", Icon = "", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
+            new ListMode { Key = "new", Name = "Recently added", Short = "New", Icon = "\uE710", Tag = "Liste · Neu", Sort = SortOrder.Added, Dir = SortOrderDirection.Descending, Hint = "last 30 days" },   // 1.4-8
             new ListMode { Key = "fav", Name = "Favoriten", Icon = "", Fav = true },
             new ListMode { Key = "short", Name = "Quick play today", Short = "Quick", Icon = "", Tag = "Liste · Kurz", Hint = "under 5 hours to beat" },
             new ListMode { Key = "unfinished", Name = "Started, never finished", Short = "Started", Icon = "", Tag = "Liste · Angefangen", Sort = SortOrder.LastActivity, Dir = SortOrderDirection.Descending },
@@ -189,9 +190,16 @@ namespace ConsoleHub
                 var db = Api.Database;
                 Guid TagId(string n) { var t = db.Tags.FirstOrDefault(x => x.Name == n); if (t == null) { t = new Tag(n); db.Tags.Add(t); } return t.Id; }
                 var tShort = TagId("Liste · Kurz"); var tUnf = TagId("Liste · Angefangen"); var tUpd = TagId("Liste · Update"); var tOld = TagId("Liste · Lange nicht gespielt");
-                var ours = new[] { tShort, tUnf, tUpd, tOld };
+                var tNew = TagId("Liste · Neu");   // 1.4-8: added in the last 30 days (newest 30 per console)
+                var ours = new[] { tShort, tUnf, tUpd, tOld, tNew };
                 var done = db.CompletionStatuses.Where(c => Regex.IsMatch(c.Name ?? "", "Beaten|Completed|Abgeschlossen|Beendet|Durchgespielt|100", RegexOptions.IgnoreCase)).Select(c => c.Id).ToList();
                 var now = DateTime.Now; int changed = 0;
+                // newest 30 per console from the last 30 days; the first week after the very first import is the initial library, not "new"
+                var all = db.Games.Where(g => g.Added.HasValue).ToList();
+                var firstImport = all.Count > 0 ? all.Min(g => g.Added.Value).AddDays(7) : now;
+                var fresh = new HashSet<Guid>(all.Where(g => g.Added.Value > firstImport && (now - g.Added.Value).TotalDays <= 30)
+                    .GroupBy(g => g.PlatformIds?.FirstOrDefault() ?? Guid.Empty).SelectMany(gr => gr.OrderByDescending(g => g.Added.Value).Take(30)).Select(g => g.Id));
+                ConsoleHubPlugin.Log.Info($"List 'recently added': {fresh.Count} games (first import {firstImport.AddDays(-7):yyyy-MM-dd})");
                 using (db.BufferedUpdate())
                 {
                     foreach (var g in db.Games.ToList())
@@ -203,6 +211,7 @@ namespace ConsoleHub
                         if (g.Playtime >= 30 * 60 && !(g.CompletionStatusId != Guid.Empty && done.Contains(g.CompletionStatusId))) want.Add(tUnf);
                         if (UpdateScanner.Get(g.Id) != null && !HubSettings.Current.IgnoredUpdates.Contains(g.Id.ToString())) want.Add(tUpd);
                         if (g.Playtime > 0 && g.LastActivity.HasValue && (now - g.LastActivity.Value).TotalDays > 90) want.Add(tOld);
+                        if (fresh.Contains(g.Id)) want.Add(tNew);
                         var have = new HashSet<Guid>((g.TagIds ?? new List<Guid>()).Where(ours.Contains));
                         if (have.SetEquals(want)) continue;
                         var ids = (g.TagIds ?? new List<Guid>()).Where(x => !ours.Contains(x)).Concat(want).ToList();

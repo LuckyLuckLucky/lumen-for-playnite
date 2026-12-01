@@ -66,7 +66,9 @@ namespace ConsoleHub
                 bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.UriSource = new Uri(file); bmp.DecodePixelHeight = 380; bmp.EndInit(); bmp.Freeze();
                 // logos that are too dark are unreadable on the dark background -> better show the title
                 if (Luminance(bmp) < 0.28) return;
-                image.Source = bmp;
+                var trimmed = GameMedia.TrimTransparent(bmp);   // 1.3 (L-10): no transparent margins
+                if (trimmed == null) return;                    // fully transparent file: keep the title text
+                image.Source = trimmed;
                 title.Visibility = Visibility.Collapsed;
             }
             catch { }

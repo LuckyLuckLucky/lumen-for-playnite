@@ -17,9 +17,9 @@ namespace ConsoleHub
         internal static Action RunPipeline = () => { };
         internal static Func<string> LastRun = () => "–";
         internal static Reporter Rep;
-        public const string Version = "1.2";
+        public const string Version = "1.5";
         /// <summary>Version for which the content of WhatsNew() is written (the smoke test checks that it matches Version).</summary>
-        public const string WhatsNewFor = "1.2";
+        public const string WhatsNewFor = "1.5";
 
         // ---------------- E1 Settings ----------------
         private static Action settingsClosed;
@@ -55,9 +55,30 @@ namespace ConsoleHub
             items.Add(OverlayItem.H(L.T("Interface")));
             items.Add(Choice("\uE80F", L.T("Start in"), new[] { 0, 1, 2 }, () => s.StartView, v => s.StartView = v, v => v == 1 ? L.T("Last world") : v == 2 ? L.T("Last console") : L.T("Main menu"), L.T("Where Lumen opens after the start animation")));
             items.Add(Choice("\uE823", L.T("Clock"), new[] { 0, 1 }, () => s.Clock12h ? 1 : 0, v => s.Clock12h = v == 1, v => v == 1 ? L.T("12 hours") : L.T("24 hours")));
-            items.Add(Toggle("", L.T("Reduced motion"), () => s.ReducedMotion, v => s.ReducedMotion = v, L.T("Shorter transitions, no shelf sway")));
+            var accentNames = new[] { L.T("Blue"), L.T("Violet"), L.T("Teal"), L.T("Green"), L.T("Amber"), L.T("Rose") };
+            items.Add(Choice("\uE790", L.T("Accent colour"), Enumerable.Range(0, Tokens.AccentPresetCount).ToArray(), () => s.AccentPreset,
+                             v => { s.AccentPreset = v; Tokens.ApplyThemeAccent(); HubOverlay.RefreshPalette(); }, v => accentNames[Math.Max(0, Math.Min(accentNames.Length - 1, v))],
+                             L.T("Switches, bars and highlights; applies to screens opened afterwards")));   // 1.4-5
+            items.Add(Toggle("\uE768", L.T("Launch screen"), () => s.LaunchSplash, v => s.LaunchSplash = v, L.T("Cover and name while a game starts")));   // 1.4-9
             items.Add(Toggle("", L.T("Hide consoles without games"), () => s.HideEmptyConsoles, v => s.HideEmptyConsoles = v));
             items.Add(Choice("\uE740", L.T("Cover size"), new[] { 0, 1, 2 }, () => s.CoverSize, v => s.CoverSize = v, v => v == 0 ? L.T("Small") : v == 2 ? L.T("Large") : L.T("Medium"), L.T("Size of the boxes on the shelf")));
+            // 1.3-9: accessibility options in one category
+            items.Add(OverlayItem.H(L.T("Accessibility")));
+            items.Add(Choice("", L.T("Text size"), new[] { 0, 1, 2, 3 }, () => s.TextSize, v => { s.TextSize = v; Tokens.ApplyThemeText(); },
+                             v => v == 0 ? L.T("Small") : v == 2 ? L.T("Large") : v == 3 ? L.T("Extra large") : L.T("Medium"), L.T("Menus, lists and game details; applies to screens opened afterwards")));   // 1.3-1
+            items.Add(Toggle("\uE706", L.T("High contrast"), () => s.HighContrast, v => { s.HighContrast = v; Tokens.ApplyThemeContrast(); HubOverlay.RefreshPalette(); },
+                             L.T("Stronger text, lines and backgrounds; applies to screens opened afterwards")));   // 1.3-3
+            items.Add(Toggle("\uE8B3", L.T("Large focus ring"), () => s.LargeFocusRing, v => { s.LargeFocusRing = v; Tokens.ApplyThemeContrast(); },
+                             L.T("Thicker outline around the selected item")));   // 1.3-3
+            items.Add(Toggle("\uE7F5", L.T("Sound cues"), () => s.SoundCues, v => s.SoundCues = v,
+                             L.T("Own focus sound for switches, choices and confirm rows; error sounds also shown as a message")));   // 1.3-7
+            items.Add(Toggle("", L.T("Reduced motion"), () => s.ReducedMotion, v => s.ReducedMotion = v, L.T("Shorter transitions; no sway, zoom or orbiting")));
+            items.Add(Toggle("", L.T("Swap Ⓐ and Ⓑ"), () => s.SwapAB, v => { s.SwapAB = v; ButtonSwap.Apply(Api, Rep); },
+                             L.T("Nintendo layout: the right button confirms, the bottom one goes back – in Lumen, Playnite and all button hints")));   // 1.3-2
+            items.Add(Choice("", L.T("Button symbols"), new[] { 0, 1 }, () => s.PadGlyphs == "playstation" ? 1 : 0, v => { s.PadGlyphs = v == 1 ? "playstation" : "xbox"; ButtonSwap.Apply(Api, Rep); },
+                             v => v == 1 ? L.T("PlayStation  ✕ ○ □ △") : L.T("Xbox  A B X Y"), L.T("Hints in Lumen and in the theme; Playnite's own prompts follow after a restart")));   // 1.5-11
+            items.Add(Choice("", L.T("Button repeat delay"), new[] { 250, 400, 600, 800 }, () => s.RepeatDelayMs, v => s.RepeatDelayMs = v,
+                             v => v + " ms", L.T("How long a held direction waits before it repeats")));   // 1.3-5 setting
             items.Add(OverlayItem.H(L.T("Sound & picture")));
             items.Add(Toggle("\uE8D6", L.T("Music"), () => s.Music, v => { s.Music = v; MusicPlayer.Disabled = !v; MusicPlayer.Current?.SetVideoPlaying(false); }, L.T("Background music in menus and on the shelves")));
             items.Add(Toggle("\uE7F5", L.T("Sounds (navigation, achievements)"), () => s.Sounds, v => s.Sounds = v, L.T("Short generated sounds for select, back and pop-ups")));
@@ -71,9 +92,42 @@ namespace ConsoleHub
             items.Add(Toggle("\uE8BD", L.T("Discord status"), () => s.Discord, v => s.Discord = v, acc.HasDiscord ? L.T("“Now playing …” in Discord") : L.T("missing: DiscordAppId in Konten.json")));
             items.Add(Toggle("\uE769", L.T("Pause game in quick menu"), () => s.PauseOnMenu, v => s.PauseOnMenu = v, L.T("The game does not keep running and receives no input while the menu is open")));
             items.Add(Toggle("\uE735", L.T("Achievement pop-up"), () => s.AchievementToast, v => s.AchievementToast = v, L.T("standalone games")));
+            items.Add(new OverlayItem { Icon = "\uE765", Text = L.T("Controller shortcuts"), Sub = L.T("Save states, fast forward and more in RetroArch – list and set up"), Invoke = () => Hotkeys.Show(null, () => ReopenSettings(L.T("Controller shortcuts"))) });   // 1.5-2
             items.Add(OverlayItem.H(L.T("Saves")));
             items.Add(Toggle("\uE777", L.T("Back up automatically"), () => s.SaveBackup, v => s.SaveBackup = v, LumenPaths.Saves));
-            items.Add(Choice("\uE81C", L.T("Versions to keep"), new[] { 3, 5, 10, 20, 50 }, () => s.BackupVersions, v => s.BackupVersions = v, v => v + L.T(" per game"), L.T("Older backups are deleted automatically")));
+            // 1.5-6: backup folder - \u25C0\u25B6 picks a folder your sync app already syncs (OneDrive, Dropbox \u2026), \u24B6 any folder
+            {
+                var places = SyncFolders.Detect();
+                var opts = new List<string> { s.BackupPath ?? "" };
+                foreach (var p in places) if (!opts.Any(o => string.Equals(o, p.Target, StringComparison.OrdinalIgnoreCase))) opts.Add(p.Target);
+                if (!opts.Contains("")) opts.Add("");
+                Func<string> show = () => { var path = LumenPaths.Saves; var pr = SyncFolders.ProviderOf(path, places); return "\u2039  " + (pr != null ? pr + " \u00B7 " : "") + path + "  \u203A"; };
+                OverlayItem bf = null;
+                bf = new OverlayItem
+                {
+                    Icon = "\uE753", Text = L.T("Backup folder"), Value = show(),
+                    Sub = places.Count > 0 ? L.T("Synced folders found: ") + string.Join(", ", places.Select(p => p.Name).Distinct()) + L.T(" \u00B7 \u24B6 pick another folder") : L.T("No OneDrive, Dropbox, Google Drive, Syncthing or iCloud folder found \u00B7 \u24B6 pick a folder"),
+                    Adjust = d =>
+                    {
+                        var i = opts.FindIndex(o => string.Equals(o, s.BackupPath ?? "", StringComparison.OrdinalIgnoreCase));
+                        i = (Math.Max(0, i) + d + opts.Count) % opts.Count;
+                        s.BackupPath = opts[i].Length == 0 ? null : opts[i];
+                        HubSettings.Save(); HubOverlay.Update(bf, show()); HubSound.Play("tick", 0.4);
+                        Rep?.Line("Backup folder: " + LumenPaths.Saves);
+                    },
+                    Invoke = () =>
+                    {
+                        string pick = null;
+                        try { pick = HubOverlay.WithDialog(() => Api.Dialogs.SelectFolder()); } catch (Exception e) { Rep?.Line("Folder picker failed: " + e.Message); }
+                        if (string.IsNullOrWhiteSpace(pick)) return;
+                        s.BackupPath = pick; if (!opts.Contains(pick)) opts.Insert(0, pick);
+                        HubSettings.Save(); HubOverlay.Update(bf, show()); Rep?.Line("Backup folder: " + pick);
+                        Toast.Info(L.T("Backup folder changed"), L.T("New backups go here; older ones stay in the old folder"), "\uE753");
+                    },
+                };
+                items.Add(bf);
+            }
+            items.Add(Choice("\uE81C", L.T("Versions to keep"), new[] { 1, 3, 5, 10, 20, 50 }, () => s.BackupVersions, v => s.BackupVersions = v, v => v == 1 ? L.T("latest only") : v + L.T(" per game"), L.T("Older backups are deleted automatically")));
             items.Add(OverlayItem.H(L.T("Library")));
             items.Add(Toggle("\uE896", L.T("Update notifications"), () => s.UpdateNotifications, v => s.UpdateNotifications = v, L.T("Tag and notify when a game or recompilation has an update")));
             if (s.IgnoredUpdates.Count > 0) items.Add(new OverlayItem { Icon = "\uE72C", Text = L.T("Show ignored updates again"), Value = s.IgnoredUpdates.Count.ToString(), Invoke = () => { s.IgnoredUpdates.Clear(); HubSettings.Save(); HubOverlay.Close(); RunPipeline(); } });
@@ -122,6 +176,8 @@ namespace ConsoleHub
             K("Discord", acc.HasDiscord, L.T("Discord status"));
             items.Add(OverlayItem.H(L.T("More")));
             items.Add(new OverlayItem { Icon = "\uE896", Text = L.T("Emulators"), Sub = L.T("Download, update or set up emulators"), Invoke = () => { EmuSetup.Page(() => ReopenSettings(L.T("Emulators")), (emu, back) => { DownloadCatalog.Fill(); Setup.GetEmulator(emu, Setup.Catalog.FirstOrDefault(c => string.Equals(c.Name, emu.Name, StringComparison.OrdinalIgnoreCase)), back); }); } });
+            items.Add(new OverlayItem { Icon = "\uE78C", Text = L.T("Export settings"), Sub = L.T("One file with your Lumen settings, for another PC or a reinstall \u2013 no accounts"), Invoke = () => SettingsTransfer.ExportRow(() => ReopenSettings(L.T("Export settings"))) });   // 1.5-8
+            items.Add(new OverlayItem { Icon = "\uE8B5", Text = L.T("Import settings"), Sub = L.T("From an exported file in the Configuration folder"), Invoke = () => SettingsTransfer.ImportPage(() => ReopenSettings(L.T("Import settings"))) });
             items.Add(new OverlayItem { Icon = "\uE9D9", Text = L.T("Hub status"), Invoke = () => Status(BackToSettings(L.T("Hub status"))) });
             items.Add(new OverlayItem { Icon = "\uE789", Text = L.T("What's new in ") + Version, Invoke = () => WhatsNew(BackToSettings(L.T("What's new in ") + Version)) });
             items.Add(new OverlayItem { Icon = "\uE946", Text = L.T("About Lumen"), Invoke = () => About(BackToSettings(L.T("About Lumen"))) });
@@ -174,36 +230,92 @@ namespace ConsoleHub
         /// <summary>Close action for a page opened from Settings: Ⓑ goes back exactly one level, to that row in Settings.</summary>
         private static Action BackToSettings(string row) => () => { if (HubOverlay.LastCloseByBack) ReopenSettings(row); };
 
-        public static void Status(Action closed = null)
+        public static void Status(Action closed = null, int select = -1)
         {
-            var games = Api.Database.Games.Where(g => g.IsInstalled && !g.Hidden && !(g.Platforms?.Any(p => p.Name == "Apps") ?? false)).ToList();
-            int noCover = games.Count(g => GameMedia.Full(g.CoverImage) == null), noBg = games.Count(g => GameMedia.Full(g.BackgroundImage) == null);
-            int noTrailer = games.Count(g => GameMedia.Trailer(g) == null), noLogo = games.Count(g => GameMedia.Logo(g) == null);
-            int noDesc = games.Count(g => string.IsNullOrWhiteSpace(g.Description));
-            int ach = games.Count(g => MoreData.ReadAch(g.Id) != null), ttb = games.Count(g => MoreData.ReadTtb(g.Id) != null);
-            var items = new List<OverlayItem>
+            // 1.3 (L-1): numbers come from HubStatus (computed in the background, cached) - opening never blocks the UI thread
+            var snap = HubStatus.Current;
+            if (snap == null || HubStatus.Stale)
+                HubStatus.RefreshAsync(s => { if (HubOverlay.IsOpen && HubOverlay.CurrentTitle == L.T("Status") && !statusSub) Status(closed, HubOverlay.SelectedIndex); });
+            var items = new List<OverlayItem>();
+            if (snap == null) items.Add(new OverlayItem { Icon = "", Text = L.T("Counting …"), Sub = L.T("The numbers appear in a moment") });
+            else
             {
-                OverlayItem.H(L.T($"Library: {games.Count} installed games")),
-                Line("\uE8B9", "Cover", games.Count - noCover, games.Count, noCover == 0 ? null : L.T($"{noCover} without cover – ") + Names(games.Where(g => GameMedia.Full(g.CoverImage) == null))),
-                Line("\uE91B", L.T("Background"), games.Count - noBg, games.Count, noBg == 0 ? null : L.T($"{noBg} missing – comes with a SteamGridDB key")),
-                Line("\uE8B2", "Logo", games.Count - noLogo, games.Count, noLogo == 0 ? null : L.T($"{noLogo} missing – otherwise the title is shown as text")),
-                Line("\uE714", "Trailer", games.Count - noTrailer, games.Count, noTrailer == 0 ? null : Names(games.Where(g => GameMedia.Trailer(g) == null))),
-                Line("\uE8A5", L.T("Description"), games.Count - noDesc, games.Count, null),
-                Line("\uE735", L.T("Achievements"), ach, games.Count, L.T("Games without achievements often simply have none")),
-                Line("\uE916", L.T("Time to beat"), ttb, games.Count, Accounts.Load().HasIgdb ? null : L.T("IGDB key missing")),
-                OverlayItem.H(L.T("Recent")),
-                new OverlayItem { Icon = "\uE895", Text = L.T("Last update"), Value = LastRun(), Sub = ConsoleHubPlugin.Phase != null ? L.T("running now: ") + ConsoleHubPlugin.Phase : null },
-                new OverlayItem { Icon = "\uE896", Text = L.T("Updates available"), Value = games.Count(g => UpdateScanner.Get(g.Id) != null).ToString() },
-                new OverlayItem { Icon = "\uE8C8", Text = L.T("Open duplicate questions"), Value = (Duplicates.Current?.PendingCount ?? 0).ToString(), Invoke = () => { HubOverlay.Close(); Duplicates.Current?.AskNext(); } },
-            };
+                items.Add(OverlayItem.H(L.T($"Library: {snap.Games} installed games")));
+                var labels = new Dictionary<string, Tuple<string, string>>
+                {
+                    { "cover", Tuple.Create("", "Cover") }, { "background", Tuple.Create("", L.T("Background")) }, { "logo", Tuple.Create("", "Logo") },
+                    { "trailer", Tuple.Create("", "Trailer") }, { "description", Tuple.Create("", L.T("Description")) },
+                    { "achievements", Tuple.Create("", L.T("Achievements")) }, { "ttb", Tuple.Create("", L.T("Time to beat")) },
+                };
+                foreach (var r in snap.Rows)
+                {
+                    var lab = labels[r.Key];
+                    var sub = r.Missing.Count == 0 ? null : string.Join(" · ", new[]
+                    {
+                        r.Unavailable > 0 ? L.T($"{r.Unavailable} unavailable") : null,
+                        r.Missing.Count - r.Unavailable > 0 ? L.T($"{r.Missing.Count - r.Unavailable} still to try") : null,
+                        r.Note,
+                    }.Where(x => !string.IsNullOrEmpty(x)));
+                    if (r.Key == "achievements" && MoreData.RetroArchLoggedIn(Api) == false) sub = (sub == null ? "" : sub + " · ") + L.T("RetroArch is not logged in to RetroAchievements – log in once in RetroArch: Settings → Achievements");
+                    items.Add(RowLine(lab.Item1, lab.Item2, r, sub, closed));
+                }
+                items.Add(OverlayItem.H(L.T($"Consoles: {snap.Models.Total}")));
+                items.Add(RowLine("", L.T("Own console models"), snap.Models, L.T("Built-in models always work – Settings → 3D models lists free ones"), closed));
+                items.Add(RowLine("", L.T("Own cases & cartridges"), snap.Cases, null, closed));
+                items.Add(RowLine("", L.T("Own music"), snap.Music, L.T("Without own tracks the general music plays"), closed));
+            }
+            if (snap?.Health != null && snap.Health.Count > 0)   // 1.4-10
+            {
+                items.Add(OverlayItem.H(L.T("System health")));
+                foreach (var f in snap.Health) items.Add(new OverlayItem { Icon = f.Icon, Text = f.Text, Value = f.Value, Sub = f.Sub, ValueBrush = f.Warn ? HubOverlay.WarnBrush : null });
+            }
+            if (snap?.Bios != null && snap.Bios.Count > 0)   // 1.5-1
+            {
+                var need = snap.Bios.Where(b => b.HasGames && (b.State == BiosCheck.State.Ready || b.State == BiosCheck.State.Missing)).ToList();
+                var miss = need.Where(b => b.State == BiosCheck.State.Missing).ToList();
+                items.Add(new OverlayItem
+                {
+                    Icon = "", Text = L.T("BIOS & firmware"), Value = $"{need.Count - miss.Count}/{need.Count}",
+                    Progress = need.Count == 0 ? 1 : (double)(need.Count - miss.Count) / need.Count, ValueBrush = miss.Count == 0 ? HubOverlay.GoodBrush : HubOverlay.WarnBrush,
+                    Sub = miss.Count == 0 ? L.T("Every system with games has what it needs") : L.T("Missing for: ") + string.Join(", ", miss.Select(b => b.System)),
+                    Invoke = () => { var me = HubOverlay.SelectedIndex; statusSub = true; BiosCheck.Show(snap.Bios, () => { statusSub = false; Status(closed, me); }); },
+                });
+            }
+            if (snap != null) items.Add(new OverlayItem { Icon = "\uE8A5", Text = L.T("Full list of what is missing"), Sub = HubStatus.LeftoversFile, Invoke = () => HubSound.Play("edge", 0.4) });   // 1.3 (L-8)
+            items.Add(OverlayItem.H(L.T("Recent")));
+            items.Add(new OverlayItem { Icon = "", Text = L.T("Last update"), Value = LastRun(), Sub = ConsoleHubPlugin.Phase != null ? L.T("running now: ") + ConsoleHubPlugin.Phase : null });
+            items.Add(new OverlayItem { Icon = "", Text = L.T("Updates available"), Value = Api.Database.Games.Count(g => g.IsInstalled && !g.Hidden && UpdateScanner.Get(g.Id) != null).ToString() });
+            items.Add(new OverlayItem { Icon = "", Text = L.T("Open duplicate questions"), Value = (Duplicates.Current?.PendingCount ?? 0).ToString(), Invoke = () => { HubOverlay.Close(); Duplicates.Current?.AskNext(); } });
             var errors = Errors();
             items.Add(OverlayItem.H(errors.Count == 0 ? L.T("No errors in recent runs") : L.T("Notes from the log")));
-            foreach (var e in errors) items.Add(new OverlayItem { Icon = "\uE7BA", Text = e.Item1, Sub = e.Item2, ValueBrush = HubOverlay.WarnBrush });
-            HubOverlay.Show(L.T("Status"), items, OverlayLayout.Full, L.T("What the hub knows, what is missing and what went wrong recently"), null, closed);
+            foreach (var e in errors) items.Add(new OverlayItem { Icon = "", Text = e.Item1, Sub = e.Item2, ValueBrush = HubOverlay.WarnBrush });
+            statusSub = false;
+            HubOverlay.Show(L.T("Status"), items, OverlayLayout.Full, L.T("What the hub knows, what is missing and what went wrong recently"), L.T("Ⓐ Show games   Ⓑ Back"), closed, select);
         }
 
-        private static OverlayItem Line(string icon, string text, int ok, int total, string sub) =>
-            new OverlayItem { Icon = icon, Text = text, Value = $"{ok}/{total}", Progress = total == 0 ? 0 : (double)ok / total, Sub = sub, ValueBrush = ok == total ? HubOverlay.GoodBrush : HubOverlay.DimBrush };
+        private static bool statusSub;
+
+        /// <summary>One Status row: have/total, bar counts have + unavailable (definition of 100 %), Ⓐ = the games behind the gap.</summary>
+        private static OverlayItem RowLine(string icon, string text, HubStatus.Row r, string sub, Action closed)
+        {
+            var done = r.Have + r.Unavailable;
+            var item = new OverlayItem { Icon = icon, Text = text, Value = $"{r.Have}/{r.Total}", Progress = r.Total == 0 ? 0 : (double)done / r.Total, Sub = sub, ValueBrush = done == r.Total ? HubOverlay.GoodBrush : HubOverlay.DimBrush };
+            item.Invoke = () =>
+            {
+                if (r.Missing.Count == 0) { HubSound.Play("edge", 0.4); return; }
+                var me = HubOverlay.SelectedIndex;
+                var list = r.Missing.Take(400).Select(m => new OverlayItem { Icon = m.Unavailable ? "" : "", Text = m.Name, Sub = m.Reason, Value = m.Unavailable ? L.T("unavailable") : L.T("to try"), ValueBrush = m.Unavailable ? HubOverlay.DimBrush : HubOverlay.WarnBrush, Invoke = () => HubSound.Play("edge", 0.4) }).ToList();
+                if (r.Missing.Count > 400) list.Add(new OverlayItem { Text = L.T($"… and {r.Missing.Count - 400} more"), Invoke = () => HubSound.Play("edge", 0.4) });
+                statusSub = true;
+                HubOverlay.Show(text, list, OverlayLayout.Full, L.T($"{r.Missing.Count} without – unavailable = every source answered \"none\""), L.T("Ⓑ Back"),
+                                () => { statusSub = false; if (HubOverlay.LastCloseByBack) Status(closed, me); else closed?.Invoke(); }, 0);
+            };
+            return item;
+        }
+
+        // 1.3: "0 failed" in a summary line and "4035 ms" are no errors
+        private static readonly System.Text.RegularExpressions.Regex LogFail = new System.Text.RegularExpressions.Regex(@"(?<!\b0 )\bfailed\b");
+        private static readonly System.Text.RegularExpressions.Regex Log403 = new System.Text.RegularExpressions.Regex(@"(?<![\d.])403(?![\d])");
 
         private static string Names(IEnumerable<Game> g) { var l = g.Select(x => x.Name).Take(5).ToList(); return string.Join(", ", l) + (g.Count() > 5 ? " …" : ""); }
 
@@ -213,10 +325,10 @@ namespace ConsoleHub
             var r = new List<Tuple<string, string>>();
             try
             {
-                var lines = File.ReadLines(Rep.LogFile).Reverse().Take(4000).Where(l => l.Contains("ERROR") || l.Contains("failed") || l.Contains("403") || l.Contains("Timeout")).Take(40).ToList();
+                var lines = File.ReadLines(Rep.LogFile).Reverse().Take(4000).Where(l => l.Contains("ERROR") || LogFail.IsMatch(l) || Log403.IsMatch(l) || l.Contains("Timeout")).Take(40).ToList();
                 foreach (var l in lines.Select(x => x.Length > 22 ? x.Substring(x.IndexOf(' ') + 1) : x).Distinct().Take(10))
                 {
-                    var t = l.Contains("403") ? L.T("Access denied (403) – usually YouTube or a missing/wrong key") :
+                    var t = Log403.IsMatch(l) ? L.T("Access denied (403) – usually YouTube or a missing/wrong key") :
                             l.Contains("Timeout") || l.Contains("Zeitüberschreitung") ? L.T("A page took too long to respond – will be retried on the next run") :
                             l.Contains("Save") ? L.T("Save backup could not be completed") :
                             l.Contains("Trailer") ? L.T("A trailer could not be loaded") : L.T("Error in a background run");
@@ -239,19 +351,39 @@ namespace ConsoleHub
                 new OverlayItem { Icon = "", Text = L.T("Games in the library"), Value = games.ToString() },
                 new OverlayItem { Icon = "", Text = L.T("What's new in ") + Version, Invoke = () => WhatsNew(() => { if (HubOverlay.LastCloseByBack) About(closed); }) },
                 new OverlayItem { Icon = "", Text = L.T("No games, BIOS files or keys included"), Sub = L.T("Lumen only shows and starts what you already own") },
+                new OverlayItem { Icon = "\uE8A5", Text = L.T("Licences"), Sub = L.T("Lumen and what it ships with"), Invoke = () => Licences(() => { if (HubOverlay.LastCloseByBack) About(closed); }) },   // 1.4-4
+                new OverlayItem { Icon = "\uE71B", Text = L.T("Project page"), Value = "github.com/LuckyLuckLucky/lumen-for-playnite" },   // 1.4-4 (shown, not opened: no browser from the console UI)
             };
+            var upd = LumenUpdate.Available();   // 1.5-7: newer public release (from the daily check; link shown, nothing downloaded)
+            if (upd != null) items.Insert(1, new OverlayItem { Icon = "", Text = L.T("Update available: ") + upd.Tag.TrimStart('v'), Value = upd.Url?.Replace("https://", ""), ValueBrush = HubOverlay.WarnBrush,
+                                                               Sub = L.T("Get it from the project page; install the .pext and .pthm like the first time") });
             HubOverlay.Show(L.T("About Lumen"), items, OverlayLayout.Center, null, L.T("Ⓐ Select   Ⓑ Back"), closed);
         }
 
         // ---------------- E7 What's new ----------------
+        /// <summary>1.4-4: licences of Lumen and of what it ships (public/CREDITS.md); referenced tools are not shipped.</summary>
+        public static void Licences(Action closed = null)
+        {
+            var items = new List<OverlayItem>
+            {
+                new OverlayItem { Icon = "\uE8A5", Text = "Lumen", Value = "MIT", Sub = L.T("Add-on, theme, sounds, boot video and logo") },
+                new OverlayItem { Icon = "\uE8A5", Text = "Playnite + SDK", Value = "MIT", Sub = "Josef Nemec · playnite.link" },
+                new OverlayItem { Icon = "\uE8D2", Text = "Mona Sans", Value = "OFL 1.1", Sub = "GitHub · " + L.T("font shipped with the add-on") },
+                new OverlayItem { Icon = "\uE946", Text = L.T("Not included"), Sub = L.T("Emulators, Ludusavi, ffmpeg, recompilation launchers, 3D models and online services are only used when you installed or set them up yourself – each under its own licence") },
+            };
+            HubOverlay.Show(L.T("Licences"), items, OverlayLayout.Center, null, L.T("Ⓑ Back"), closed);
+        }
+
         public static void WhatsNew(Action closed = null)
         {
             var news = new[]
             {
-                Tuple.Create("\uE945", L.T("More stable"), L.T("Fixes for rare crashes and hangs – broken 3D models, cut downloads, offline drives.")),
-                Tuple.Create("\uE74E", L.T("Safer data"), L.T("Save backups, the keys file and library checks no longer lose anything when something goes wrong.")),
-                Tuple.Create("\uE7FC", L.T("Smoother"), L.T("The screensaver and the touch keyboard no longer make the interface stutter.")),
-                Tuple.Create("\uE774", L.T("More translated"), L.T("Quick menu, lists and status texts now follow your language.")),
+                // 1.5 "Helpers"
+                Tuple.Create("\uE896", L.T("Recompilation updates"), L.T("Ports show '↑ New version' with the release notes; mods, textures and saves folders one press away, saves and mods in the backup.")),
+                Tuple.Create("\uE9D9", L.T("Emulator helpers"), L.T("BIOS checklist per system, one shortcut legend for RetroArch, open patches folder, clear shader cache.")),
+                Tuple.Create("\uE8B7", L.T("Find the game file"), L.T("For some ports Lumen checks which of your own files is the one the port asks for.")),
+                Tuple.Create("\uE753", L.T("Backups in your cloud folder"), L.T("Pick a OneDrive, Dropbox, Google Drive, Syncthing or iCloud folder; sync conflicts are reported.")),
+                Tuple.Create("\uE7FC", L.T("Your buttons"), L.T("PlayStation symbols, Ⓐ/Ⓑ swap in the first-run setup, settings export/import, update notice, safe start (View + Menu on the boot screen).")),
             };
             HubOverlay.Show(L.T("New in Lumen ") + Version, news.Select(n => new OverlayItem { Icon = n.Item1, Text = n.Item2, Sub = n.Item3 }), OverlayLayout.Center, null, L.T("Ⓑ Close"), closed);
         }
@@ -260,6 +392,23 @@ namespace ConsoleHub
         public static void PatchNotes(Game g)
         {
             var info = UpdateScanner.Get(g.Id);
+            if (info != null && info.Recomp)   // 1.5-4: release notes of the recomp's latest GitHub release (cached, no extra request)
+            {
+                var rp = new StackPanel { Margin = new Thickness(96, 80, 96, 80), MaxWidth = 1400, HorizontalAlignment = HorizontalAlignment.Left };
+                rp.Children.Add(HubOverlay.T(g.Name + " – " + info.LatestVersion, 30, HubOverlay.TextBrush, HubOverlay.Display, FontWeights.SemiBold));
+                var rt = HubOverlay.T(string.IsNullOrEmpty(info.Notes) ? L.T("No patch notes found.") : info.Notes, 17, HubOverlay.TextBrush); rt.TextWrapping = TextWrapping.Wrap; rt.TextTrimming = TextTrimming.None; rt.LineHeight = 26; rt.Margin = new Thickness(0, 22, 0, 0);
+                rp.Children.Add(rt);
+                var rsv = new ScrollViewer { Content = rp, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
+                HubOverlay.ShowContent(rsv, OverlayLayout.Full, b =>
+                {
+                    if (b == PadButton.Down) { rsv.ScrollToVerticalOffset(rsv.VerticalOffset + 160); return true; }
+                    if (b == PadButton.Up) { rsv.ScrollToVerticalOffset(rsv.VerticalOffset - 160); return true; }
+                    if (b == PadButton.RB) { rsv.PageDown(); return true; }
+                    if (b == PadButton.LB) { rsv.PageUp(); return true; }
+                    return false;
+                }, null, L.T("▲▼ Scroll   LB/RB Page   Ⓑ Back"));
+                return;
+            }
             var appid = info?.AppId ?? (g.PluginId == Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab") ? g.GameId : LocalAchievements.AppIdOf(g.Id));
             if (appid == null) return;
             HubOverlay.Show(L.T("Loading patch notes …"), new[] { new OverlayItem { Icon = "\uE895", Text = g.Name } }, OverlayLayout.Center);

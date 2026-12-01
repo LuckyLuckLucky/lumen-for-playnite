@@ -31,6 +31,16 @@ namespace ConsoleHub
         private readonly Reporter rep;
         private readonly object runLock = new object();
 
+        private const string BiosSetsFile = "arcade-bios-hidden.json";
+        /// <summary>MAME / FBNeo BIOS and device sets (boards, sound chips, MCUs) - needed by other sets, not playable on their own.</summary>
+        private static readonly HashSet<string> BiosSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "atarisy1", "bsmt2000", "coh1000a", "coh1000c", "coh1000t", "coh1001l", "coh1002e", "coh1002l", "coh1002m", "coh1002t", "coh1002v", "coh3002c", "coh3002t",
+            "crysbios", "decocass", "iteagle", "konamigv", "konamigx", "namco50", "namco51", "namco52", "namco53", "namco54", "namco62", "namcoc69", "namcoc70", "namcoc75", "namcoc76",
+            "neogeo", "pgm", "playch10", "qsound", "skns", "taitotz", "tms32031", "ym2608", "isgsm", "nmk004", "cchip", "bubsys", "midssio", "naomi", "naomi2", "awbios", "stvbios",
+            "cpzn1", "cpzn2", "megaplay", "megatech", "sys246", "sys256", "hng64", "chihiro", "triforce", "segasp", "hikaru", "galgbios", "alg_bios", "ar_bios", "aleck64",
+        };
+
         public LibraryMaintenance(IPlayniteAPI api, EmulationConfig cfg, Reporter rep)
         {
             this.api = api; this.cfg = cfg; this.rep = rep;
@@ -72,6 +82,51 @@ namespace ConsoleHub
                 Duplicates.Current?.SuggestMerge(o.Game, n.Game, L.T("same file ") + Path.GetFileName(n.Path), () => MergeNow(oid, nid));
             }
 
+            // 1b) 1.2.1: two live entries for the very same file (fallback import + Playnite's scanner both imported a folder,
+            // e.g. all DS games twice) -> keep the richest entry, carry play data over, remove the copy. The file is never touched.
+            var removed = new HashSet<Guid>();
+            foreach (var grp in entries.Where(e => e.Exists && UnderRoot(e.Path)).GroupBy(e => Clean(e.Path), StringComparer.OrdinalIgnoreCase).Where(x => x.Count() > 1).ToList())
+            {
+                var list = grp.Select(x => x.Game).OrderByDescending(x => x.Playtime).ThenByDescending(x => x.LastActivity ?? DateTime.MinValue)
+                    .ThenByDescending(x => x.Favorite).ThenByDescending(x => !string.IsNullOrEmpty(x.CoverImage)).ThenBy(x => x.Added ?? DateTime.MaxValue).ToList();
+                var keep = list[0];
+                foreach (var dup in list.Skip(1))
+                {
+                    keep.Playtime += dup.Playtime; keep.PlayCount += dup.PlayCount;
+                    if ((dup.LastActivity ?? DateTime.MinValue) > (keep.LastActivity ?? DateTime.MinValue)) keep.LastActivity = dup.LastActivity;
+                    keep.Favorite |= dup.Favorite;
+                    if (dup.TagIds != null) { keep.TagIds = keep.TagIds ?? new List<Guid>(); foreach (var t in dup.TagIds) if (!keep.TagIds.Contains(t)) keep.TagIds.Add(t); }
+                    if (string.IsNullOrEmpty(keep.CoverImage) && !string.IsNullOrEmpty(dup.CoverImage)) keep.CoverImage = CopyFile(dup.CoverImage, keep.Id);
+                    if (string.IsNullOrEmpty(keep.BackgroundImage) && !string.IsNullOrEmpty(dup.BackgroundImage)) keep.BackgroundImage = CopyFile(dup.BackgroundImage, keep.Id);
+                    if (string.IsNullOrEmpty(keep.Description) && !string.IsNullOrEmpty(dup.Description)) keep.Description = dup.Description;
+                    removed.Add(dup.Id);
+                }
+                update.Add(keep);
+            }
+            if (removed.Count > 0)
+            {
+                using (db.BufferedUpdate()) foreach (var g in update) db.Games.Update(g);
+                using (db.BufferedUpdate()) foreach (var id in removed) db.Games.Remove(id);
+                rep.Line($"Library: {removed.Count} duplicate entries of the same game file removed (play data kept)");
+                entries.RemoveAll(e => removed.Contains(e.Game.Id));
+            }
+
+            // 1c) 1.5 (owner 2026-11-30): MAME BIOS / device sets are no games - hide them once (files stay: other sets need them).
+            // Unhidden by the owner later = stays visible (ledger).
+            try
+            {
+                var done = ConsoleHub.Store.Load<List<string>>(BiosSetsFile);
+                var hide = entries.Where(e => !e.Game.Hidden && !done.Contains(e.Game.Id.ToString()) && BiosSets.Contains(Path.GetFileNameWithoutExtension(e.Path ?? ""))
+                                              && (Path.GetExtension(e.Path ?? "").Equals(".zip", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(e.Path ?? "").Equals(".7z", StringComparison.OrdinalIgnoreCase))).ToList();
+                if (hide.Count > 0)
+                {
+                    using (db.BufferedUpdate()) foreach (var e in hide) { e.Game.Hidden = true; db.Games.Update(e.Game); done.Add(e.Game.Id.ToString()); }
+                    ConsoleHub.Store.Save(BiosSetsFile, done);
+                    rep.Line($"Library: {hide.Count} arcade BIOS/device sets hidden (no games; files kept): " + string.Join(", ", hide.Select(e => Path.GetFileNameWithoutExtension(e.Path))));
+                }
+            }
+            catch (Exception ex) { rep.Line("BIOS sets: " + ex.Message); }
+
             // 2) + 4) check emulator/profile/platform/name
             foreach (var e in entries.Where(x => x.Exists && UnderRoot(x.Path)))
             {
@@ -105,7 +160,7 @@ namespace ConsoleHub
                     if (string.IsNullOrEmpty(g.CoverImage)) needMeta.Add(g);
                     SteamGridDb.Retry(api, g.Id); // new name -> new SteamGridDB match chance (ignore the 14-day ledger)
                 }
-                if (string.IsNullOrEmpty(g.CoverImage) && !needMeta.Contains(g) && FirstMetaAttempt(g.Id)) needMeta.Add(g);
+                if (string.IsNullOrEmpty(g.CoverImage) && !needMeta.Contains(g) && MetaDue(g)) needMeta.Add(g);
             }
 
             // 3) install state
@@ -171,18 +226,26 @@ namespace ConsoleHub
             try { return Path.GetFullPath(p); } catch { return p; }
         }
 
-        private HashSet<Guid> attempted;
+        private RetryLedger metaLedger;
         private string AttemptFile => Path.Combine(rep.DataDir, "metadata-versucht.txt");
 
-        private bool FirstMetaAttempt(Guid id)
+        /// <summary>1.3 (L-3): a game without cover gets a metadata download again after 7 days, then every 30 days (was: once ever).
+        /// The old "once ever" list is taken over as first misses (retry in 7 days); a renamed game is retried at once.</summary>
+        private bool MetaDue(Game g)
         {
-            if (attempted == null)
+            if (metaLedger == null)
             {
-                attempted = new HashSet<Guid>();
-                if (File.Exists(AttemptFile)) foreach (var l in File.ReadAllLines(AttemptFile)) { if (Guid.TryParse(l, out var g)) attempted.Add(g); }
+                var fresh = !File.Exists(Path.Combine(rep.DataDir, "metadata-misses.txt"));
+                metaLedger = new RetryLedger(rep.DataDir, "metadata");
+                if (fresh && File.Exists(AttemptFile))
+                {
+                    foreach (var l in File.ReadAllLines(AttemptFile)) if (Guid.TryParse(l, out var id)) metaLedger.Miss(id.ToString(), api.Database.Games[id]?.Name ?? "");
+                    metaLedger.Save();
+                }
             }
-            if (!attempted.Add(id)) return false;
-            try { File.AppendAllText(AttemptFile, id + Environment.NewLine); } catch { }
+            if (!metaLedger.Due(g.Id.ToString(), g.Name)) return false;
+            metaLedger.Miss(g.Id.ToString(), g.Name);   // the download runs in Playnite; a found cover ends the retries (no cover -> no need)
+            metaLedger.Save();
             return true;
         }
 

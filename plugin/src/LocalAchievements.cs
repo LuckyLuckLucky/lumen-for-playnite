@@ -33,12 +33,114 @@ namespace ConsoleHub
         public void Run()
         {
             int n = 0;
-            foreach (var g in api.Database.Games.Where(x => x.IsInstalled && !x.Hidden && x.PluginId == Guid.Empty && !string.IsNullOrEmpty(x.InstallDirectory)).ToList())
+            var all = api.Database.Games.Where(x => x.IsInstalled && !x.Hidden && !string.IsNullOrEmpty(x.InstallDirectory)).ToList();
+            // 1.3: a folder that contains other games (e.g. "C:\Games" set as install folder) would scan the whole drive and pick a wrong id
+            parents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var dirs = all.Select(x => (x.InstallDirectory ?? "").TrimEnd('\\')).Where(d => d.Length > 3).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (var d in dirs) { var up = Path.GetDirectoryName(d); while (!string.IsNullOrEmpty(up) && up.Length > 3) { parents.Add(up.TrimEnd('\\')); up = Path.GetDirectoryName(up); } }
+            var missing = new List<string>();   // 1.3 (A-10): games without any progress source, with the reason (for Status / leftovers list L-8)
+            foreach (var g in all.Where(Eligible).ToList())
             {
-                try { if (Build(g)) n++; }
+                try
+                {
+                    lastMiss = null;
+                    if (Build(g)) n++;
+                    else if (lastMiss != null && MoreData.ReadAch(g.Id) == null) missing.Add(g.Name.Replace("\t", " ") + "\t" + g.Id + "\t" + lastMiss);
+                }
                 catch (Exception e) { rep.Line($"Local achievements {g.Name}: {e.Message}"); }
             }
-            rep.Line($"Local achievements (standalone games): {n} games detected");
+            try { File.WriteAllLines(Path.Combine(dataDir, "achievements-missing.tsv"), new[] { "# game\tid\treason (written by the achievements pass)" }.Concat(missing.OrderBy(x => x))); } catch { }
+            rep.Line($"Local achievements (standalone games): {n} games detected, {missing.Count} without a progress source (achievements-missing.tsv)");
+        }
+
+        // ---------- 1.3 (A-5): recompilation "community achievements" (e.g. Recompia/Pokopia) ----------
+        // <install>\config\community_achievements\list.tsv  (# id, name, text, need, value)
+        //                                         earned.tsv (id, unix time)   img\<id>.png
+        private static readonly Dictionary<string, List<string>> communityCache = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>All community_achievements folders in the game folder and next to it (the same port is often installed by
+        /// another launcher, e.g. Quiver's Pokopia vs. RecompLauncher's "recompia" folder that holds the progress).</summary>
+        private static List<string> CommunitySets(string dir)
+        {
+            var res = new List<string>();
+            var roots = new List<string> { dir };
+            var up = Directory.GetParent(dir);
+            for (int i = 0; i < 3 && up != null && up.FullName.TrimEnd('\\').Length > 3; i++, up = up.Parent) roots.Add(up.FullName);
+            foreach (var r in roots)
+            {
+                List<string> found;
+                lock (communityCache)
+                    if (!communityCache.TryGetValue(r, out found))
+                    {
+                        found = new List<string>();
+                        try
+                        {
+                            foreach (var a in new[] { r }.Concat(SafeDirs(r)).Concat(SafeDirs(r).SelectMany(SafeDirs)))
+                            {
+                                var f = Path.Combine(a, "config", "community_achievements", "list.tsv");
+                                if (File.Exists(f)) found.Add(Path.GetDirectoryName(f));
+                            }
+                        }
+                        catch { }
+                        communityCache[r] = found;
+                    }
+                foreach (var f in found) if (!res.Contains(f)) res.Add(f);
+            }
+            return res;
+        }
+        private static IEnumerable<string> SafeDirs(string d) { try { return Directory.GetDirectories(d); } catch { return new string[0]; } }
+        private static string NormName(string s) => Regex.Replace((s ?? "").ToLowerInvariant(), "[^a-z0-9]", "");
+
+        private bool BuildCommunity(Game g, string dir)
+        {
+            var key = NormName(Regex.Replace(g.Name ?? "", @"\s*[\(\[].*$", ""));
+            if (key.Length < 4) return false;
+            foreach (var set in CommunitySets(dir))
+            {
+                var install = Path.GetDirectoryName(Path.GetDirectoryName(set));
+                var hint = Path.GetFileName(install);
+                try { var lj = Path.Combine(install, "recomplauncher.json"); if (File.Exists(lj)) hint += File.ReadAllText(lj); } catch { }
+                if (!string.Equals(install.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && !NormName(hint).Contains(key)) continue;
+                var earned = new Dictionary<string, DateTime>();
+                var ef = Path.Combine(set, "earned.tsv");
+                if (File.Exists(ef))
+                    foreach (var l in File.ReadAllLines(ef))
+                    {
+                        var p = l.Split('\t');
+                        if (p.Length >= 2 && long.TryParse(p[1], out var ts)) earned[p[0]] = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(ts).ToLocalTime();
+                    }
+                var res = new MoreData.AchSet { Source = L.T("Save data on this PC"), Updated = DateTime.Now };
+                foreach (var l in File.ReadAllLines(Path.Combine(set, "list.tsv")))
+                {
+                    if (l.StartsWith("#") || l.Trim().Length == 0) continue;
+                    var p = l.Split('\t');
+                    if (p.Length < 3) continue;
+                    var un = earned.TryGetValue(p[0], out var when);
+                    var icon = Path.Combine(set, "img", p[0] + ".png");
+                    var desc = p[2];
+                    if (!un && p.Length >= 5 && int.TryParse(p[3], out var need) && int.TryParse(p[4], out var val) && need > 1) desc += $"  ({Math.Min(val, need)}/{need})";
+                    res.Items.Add(new MoreData.AchItem { Name = p[1], Desc = desc, Icon = File.Exists(icon) ? icon : null, Unlocked = un, When = un ? when : DateTime.MinValue });
+                }
+                if (res.Items.Count == 0) continue;
+                var outDir = Path.Combine(dataDir, "achievements"); Directory.CreateDirectory(outDir);
+                File.WriteAllText(Path.Combine(outDir, g.Id + ".json"), json.Serialize(res));
+                return true;
+            }
+            return false;
+        }
+
+        private static readonly Guid SteamLibrary = Guid.Parse("cb91dfc9-b977-43bf-8e70-55f46e410fab");
+        private static HashSet<string> parents;
+        [ThreadStatic] private static string lastMiss;
+
+        /// <summary>1.3: every game with its own folder - also games from import add-ons (e.g. AutoImport) - except Steam-library games
+        /// (they use the Steam account) and folders that hold other games.</summary>
+        internal static bool Eligible(Game g)
+        {
+            if (g == null || g.PluginId == SteamLibrary || string.IsNullOrEmpty(g.InstallDirectory)) return false;
+            if (g.GameActions != null && g.GameActions.Any(a => a.Type == GameActionType.Emulator)) return false;   // emulated: folder = whole console folder; RA covers them
+            var d = g.InstallDirectory.TrimEnd('\\');
+            return d.Length > 3 && (parents == null || !parents.Contains(d));
         }
 
         internal bool Build(Game g)
@@ -47,7 +149,12 @@ namespace ConsoleHub
             if (!Directory.Exists(dir) || dir.TrimEnd('\\').Length <= 3) return false;
             string defsFile;
             var appid = FindAppId(g, dir, out defsFile);
-            if (appid == null) return false;
+            if (appid == null)
+            {
+                if (BuildCommunity(g, dir)) return true;   // 1.3: recomps with community achievements
+                lastMiss = "no Steam AppId (no steam_appid.txt / steam_emu.ini / OnlineFix.ini / cream_api.ini in the game folder, no store match) and no community_achievements folder";
+                return false;
+            }
 
             // definitions
             var defs = new List<Dictionary<string, object>>();
@@ -90,7 +197,11 @@ namespace ConsoleHub
                     }
                 }
             }
-            if (defs.Count == 0 && !any) return false;
+            if (defs.Count == 0 && !any)
+            {
+                lastMiss = $"AppId {appid}: no achievement list or progress file (searched: game folder steam_settings, %APPDATA%\\GSE Saves, Goldberg SteamEmu Saves, Public Documents EMPRESS / Steam CODEX / RUNE / OnlineFix, %APPDATA%\\Steam\\CODEX)";
+                return false;
+            }
 
             var pct = GlobalPercent(appid);
             var set = new MoreData.AchSet { Source = L.T("Save data on this PC"), Updated = DateTime.Now };
@@ -146,6 +257,8 @@ namespace ConsoleHub
 
         /// <summary>AppId from files in the game folder (up to 4 levels), otherwise Steam store mapping via the name.</summary>
         private static readonly Dictionary<Guid, Tuple<string, string>> idCache = new Dictionary<Guid, Tuple<string, string>>();
+        /// <summary>1.3 (A-4): the Steam AppId found in the game folder during the last run (steam_appid.txt etc.), or null.</summary>
+        internal static string KnownAppId(Guid id) { lock (idCache) return idCache.TryGetValue(id, out var t) ? t.Item1 : null; }
         /// <summary>Steam AppId of a standalone game (known after the first achievements run), otherwise null.</summary>
         internal static string AppIdOf(Guid id) { lock (idCache) return idCache.TryGetValue(id, out var t) ? t.Item1 : null; }
 

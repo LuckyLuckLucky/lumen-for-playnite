@@ -62,7 +62,34 @@ namespace ConsoleHub
             Content = sp;
             IsVisibleChanged += (s, e) => { if (!IsVisible) Close(); };
             Unloaded += (s, e) => Close();
+            Loaded += (s, e) => ScaleDescription();   // 1.3-1
             HookInput();
+        }
+
+        /// <summary>1.3-1: the details description (Playnite's HtmlTextView, PART_HtmlDescription) follows Settings → Text size.
+        /// Its HtmlFontSize does not take a dynamic resource, so it is set here once the details view is loaded (theme value 18).</summary>
+        private void ScaleDescription()
+        {
+            try
+            {
+                DependencyObject root = this;
+                while (VisualTreeHelper.GetParent(root) is DependencyObject up) root = up;
+                var html = Find(root, "PART_HtmlDescription");
+                var prop = html?.GetType().GetProperty("HtmlFontSize");
+                if (prop == null || !prop.CanWrite) return;
+                var size = Math.Round(18 * Tokens.TextScale);   // whole pixels: HtmlTextView writes the size into CSS, a decimal comma (German locale) breaks it
+                if (prop.PropertyType == typeof(double)) prop.SetValue(html, size);
+                else if (prop.PropertyType == typeof(int)) prop.SetValue(html, (int)Math.Round(size));
+            }
+            catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Text size: description"); }
+        }
+
+        private static FrameworkElement Find(DependencyObject d, string name)
+        {
+            if (d is FrameworkElement fe && fe.Name == name) return fe;
+            int n = VisualTreeHelper.GetChildrenCount(d);
+            for (int i = 0; i < n; i++) { var r = Find(VisualTreeHelper.GetChild(d, i), name); if (r != null) return r; }
+            return null;
         }
 
         // 4.0 (N5d): Ⓑ with an open panel closes only the panel. Playnite sends controller buttons as its own
@@ -135,7 +162,7 @@ namespace ConsoleHub
                     if (ach != null && ach.Count > 0) list.Add(new[] { "ach", "", L.T($"Achievements  {ach.Count(a => a.Unlocked)}/{ach.Count}") });
                     if (!app) list.Add(new[] { "mods", "", "Mods" });
                     if (!app && Manuals.Current?.Find(g) != null) list.Add(new[] { "manual", "", L.T("Manual") });
-                    if (!app) list.Add(new[] { "saves", "", L.T("Saves") });
+                    if (!app) { var lb = SaveBackup.LastBackup(g.Id); list.Add(new[] { "saves", "", L.T("Saves") + (lb.HasValue ? " · " + lb.Value.ToString("d", L.Culture) : "") }); }   // 1.4-6: last backup
                     if (!app && g.IsInstalled) list.Add(new[] { "settings", "", L.T("Display & sound") });
                     if (g.IsInstalled && Effects.Supported(g)) list.Add(new[] { "effects", "", L.T("Start with effects") });
                     if ((Duplicates.Current?.Versions(g.Id).Count ?? 0) > 1) list.Add(new[] { "versions", "", L.T("Versions") });
@@ -223,6 +250,8 @@ namespace ConsoleHub
             }
             catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Extras " + key); }
             if (body == null) { Close(); return; }
+            // plain text lines of a panel (title, info, hints) had Playnite's implicit dark TextBlock colour - give them the overlay ink
+            if (body is Panel bp) foreach (var tb in bp.Children.OfType<TextBlock>().Where(t => t.ReadLocalValue(TextBlock.ForegroundProperty) == DependencyProperty.UnsetValue)) tb.Foreground = HubOverlay.TextBrush;
             panel.Child = body;
             panel.Visibility = Visibility.Visible;
             panel.BringIntoView();
@@ -249,6 +278,15 @@ namespace ConsoleHub
             if (i == null) return null;
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = i.Title, FontSize = 19, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            if (i.Recomp)   // 1.5-4: recomp port - link to the release page only, Lumen never downloads it
+            {
+                sp.Children.Add(new TextBlock { Text = L.T($"Installed: {i.InstalledVersion}  ·  latest release: {i.LatestVersion} (from {i.PatchDate:dd.MM.yyyy})"), FontSize = 15, Opacity = 0.85, Margin = new Thickness(0, 6, 0, 8), TextWrapping = TextWrapping.Wrap });
+                if (!string.IsNullOrEmpty(i.Notes)) sp.Children.Add(Action("", L.T("Read release notes in fullscreen"), () => HubPanels.PatchNotes(game)));
+                if (!string.IsNullOrEmpty(i.Url)) sp.Children.Add(Action("", L.T("Open release page in browser"), () => Open(i.Url)));
+                sp.Children.Add(Action("", L.T("Ignore this update"), () => { HubSettings.Current.IgnoredUpdates.Add(game.Id.ToString()); HubSettings.Save(); UpdateScanner.Forget(game.Id); Close(); }));
+                sp.Children.Add(Hint(L.T("Checked once a day against the project's latest GitHub release (no account). Update it with its launcher; the notice disappears on the next check.")));
+                return sp;
+            }
             if (i.Exact)
                 sp.Children.Add(new TextBlock { Text = L.T($"Verified exactly: your version is build {i.InstalledBuild}, the latest is build {i.LatestBuild} (from {i.PatchDate:dd.MM.yyyy})."), FontSize = 15, Opacity = 0.85, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap });
             else
@@ -466,6 +504,37 @@ namespace ConsoleHub
             var dir = Expand(game.InstallDirectory);
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
                 sp.Children.Add(Action("\uE838", L.T("Open game folder"), () => Process.Start("explorer.exe", "\"" + dir + "\"")));
+            if (Recompilations.Is(game) && !string.IsNullOrEmpty(dir) && Directory.Exists(dir))   // 1.5-5: the port's own mod / texture / save folders
+            {
+                var need = RecompRoms.For(game);   // 1.5-10: which of your own files the port needs (size + CRC32 against the known good dump)
+                if (need != null)
+                    sp.Children.Add(Action("", L.T("Find the game file this port needs") + "  ·  " + need.Title, () =>
+                    {
+                        Toast.Info(L.T("Checking your game files …"), need.Title, "");
+                        System.Threading.Tasks.Task.Run(() =>
+                        {
+                            RecompRoms.Result r = null;
+                            try { r = RecompRoms.Check(need); } catch (Exception e) { ConsoleHubPlugin.Log.Warn(e, "Recomp ROM check"); }
+                            Dispatcher.BeginInvoke(new System.Action(() =>
+                            {
+                                if (r?.Match != null) Toast.Info(L.T("Found – this file matches"), r.Match, "");
+                                else if (r?.Swapped != null) Toast.Info(L.T("Found, but in .v64/.n64 byte order"), L.T("The port wants .z64 – convert your copy first: ") + r.Swapped, "");
+                                else if (r?.WrongDump != null) Toast.Info(L.T("Same size, but another version"), L.T("Needed: ") + need.Title + " · " + r.WrongDump, "");
+                                else Toast.Info(L.T("Not found in your library"), L.T("Needed: ") + need.Title + L.T(" (your own copy)"), "");
+                            }));
+                        });
+                    }));
+                if (need?.Note != null) sp.Children.Add(Hint(L.T(need.Note)));
+                foreach (var f in Recompilations.Folders(dir))
+                {
+                    var path = f.Value;
+                    var label = f.Key == "mods" ? L.T("Open mods folder") : f.Key == "textures" ? L.T("Open textures folder") : L.T("Open saves folder");
+                    sp.Children.Add(Action(f.Key == "saves" ? "\uE74E" : "\uE8B7", label + "  \u00B7  " + Path.GetFileName(path), () => { ConsoleHubPlugin.Log.Info("Recomp folder opened: " + path); Process.Start("explorer.exe", "\"" + path + "\""); }));
+                }
+                var inBackup = Recompilations.BackupDirs(game, LumenPaths.ConfigFile("recomps.json")).Select(Path.GetFileName).ToList();
+                sp.Children.Add(Hint((Recompilations.Portable(dir) ? L.T("Portable mode: this port keeps its files in its own folder.") : L.T("Not in portable mode: this port may keep its saves in your user folder."))
+                                     + " " + (inBackup.Count > 0 ? L.T("Save backup includes: ") + string.Join(", ", inBackup) : L.T("No save or mod folder found yet – start the game once."))));
+            }
             if (isPc)
             {
                 sp.Children.Add(Action("\uE721", L.T("Search Nexus Mods for mods"), () => Open("https://www.nexusmods.com/search?keyword=" + name)));
